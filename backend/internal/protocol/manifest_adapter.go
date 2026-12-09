@@ -29,6 +29,44 @@ func (a manifestAdapter) AgentAvailable() bool {
 
 func (a manifestAdapter) ResultAvailable() bool { return a.manifest.ResultOperation != nil }
 
+func (a manifestAdapter) ReceiptPolicy() *ReceiptPolicy {
+	if a.manifest.Receipt == nil {
+		return nil
+	}
+	return &a.manifest.Receipt.ReceiptPolicy
+}
+
+func (a manifestAdapter) BuildReceipt(_ context.Context, c RequestContext) (RequestSpec, error) {
+	if a.manifest.Receipt == nil {
+		return RequestSpec{}, fmt.Errorf("protocol %s has no receipt operation", a.manifest.Metadata.ID)
+	}
+	return buildManifestOperation(a.manifest.Receipt.ManifestOperation, a.manifest.Auth, c.Request, "")
+}
+
+func (a manifestAdapter) ParseReceipt(_ context.Context, body []byte) (ReceiptResult, error) {
+	if a.manifest.Receipt == nil {
+		return ReceiptResult{}, fmt.Errorf("protocol %s has no receipt operation", a.manifest.Metadata.ID)
+	}
+	payload, err := decodeObject(body)
+	if err != nil {
+		return ReceiptResult{}, err
+	}
+	env := map[string]any{"response": payload}
+	state := manifestResponseString(a.manifest.Receipt.State, env)
+	switch state {
+	case ReceiptProcessing, ReceiptRejected:
+		return ReceiptResult{State: state}, nil
+	case ReceiptAccepted:
+		id := manifestResponseString(a.manifest.Receipt.TaskID, env)
+		if id == "" {
+			return ReceiptResult{}, fmt.Errorf("上游已受理的回执缺少任务 ID")
+		}
+		return ReceiptResult{State: state, TaskID: id}, nil
+	default:
+		return ReceiptResult{}, fmt.Errorf("上游回执未返回可识别的受理状态")
+	}
+}
+
 func (a manifestAdapter) UploadKinds() []string {
 	if a.manifest.Upload == nil {
 		return nil
@@ -67,7 +105,13 @@ func (a manifestAdapter) BuildCreate(_ context.Context, c RequestContext) (Reque
 	if err != nil {
 		return RequestSpec{}, err
 	}
-	env := manifestRequestEnv(request, "", nil)
+	finalizing := request.VideoDraft != nil && request.VideoDraft.TaskID != ""
+	operationSpec, sourceTaskID := a.manifest.Create, ""
+	if finalizing && a.manifest.FinalizeDraft != nil {
+		operationSpec = *a.manifest.FinalizeDraft
+		sourceTaskID = request.VideoDraft.TaskID
+	}
+	env := manifestRequestEnv(request, sourceTaskID, nil)
 	bindings := make(map[string]any, len(a.manifest.RequestBindings))
 	env["bindings"] = bindings
 	for _, binding := range a.manifest.RequestBindings {
@@ -80,7 +124,7 @@ func (a manifestAdapter) BuildCreate(_ context.Context, c RequestContext) (Reque
 	if err := validateManifestRequest(a.manifest.Validations, env); err != nil {
 		return RequestSpec{}, err
 	}
-	if modes := a.manifest.Metadata.VideoModes; len(modes) > 0 {
+	if modes := a.manifest.Metadata.VideoModes; !finalizing && len(modes) > 0 {
 		operation := defaultValue(request.Operation, manifestString(bindings["operation"]))
 		limit, ok := modes[request.Model][operation]
 		if !ok {
@@ -107,16 +151,16 @@ func (a manifestAdapter) BuildCreate(_ context.Context, c RequestContext) (Reque
 			return RequestSpec{}, fmt.Errorf("%s 的 %s 模式不支持画幅 %s", request.Model, operation, ratio)
 		}
 	}
-	if request.Capability == "" || request.Capability == CapabilityVideo {
+	if !finalizing && (request.Capability == "" || request.Capability == CapabilityVideo) {
 		if limit, limited := a.manifest.Metadata.VideoReferences.ImageLimit(request.Model, request.Operation); limited && len(request.Images) > limit {
 			return RequestSpec{}, fmt.Errorf("视频协议 %s 的当前工作流和生成方式最多发送 %d 张图片，当前有 %d 张", a.manifest.Metadata.ID, limit, len(request.Images))
 		}
 	}
-	spec, err := renderManifestOperation(a.manifest.Create, a.manifest.Auth, request, "", env)
+	spec, err := renderManifestOperation(operationSpec, a.manifest.Auth, request, sourceTaskID, env)
 	if err != nil {
 		return RequestSpec{}, err
 	}
-	return completeCommonImageRequest(spec, a.manifest.Create, request)
+	return completeCommonImageRequest(spec, operationSpec, request)
 }
 
 func (a manifestAdapter) BuildAgent(_ context.Context, c AgentRequestContext) (RequestSpec, error) {

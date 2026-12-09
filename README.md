@@ -46,6 +46,7 @@
 | <img src="assets/panda.jpg" alt="panda AI" width="160"> | 团队 | panda AI | API接口平台，面向个人开发者、技术团队与企业，稳定提供GPT、Gemini、grok等图片视频模型 | [api.pandatk.com](https://api.pandatk.com) |
 | <img src="assets/bbkingBra.jpg" alt="bbkingBra API" width="160"> | 商业 | bbkingBra API | 以稳定算力，承载漫剧每一段故事 | [newapi.bobby707.xyz](https://newapi.bobby707.xyz) |
 | <img src="assets/Yuxi.jpg" alt="Yuxi AI" width="160"> | 商业 | Yuxi AI | 面向个人创作者、漫剧工作室、企业，提供稳定 Seedance 等视频模型 API，做漫剧创作者高性价比的视频供应方。 | [yuxibox.xyz](https://yuxibox.xyz) |
+| <img src="assets/yingxi-ai.svg" alt="应汐 AI" width="160"> | 企业 | 应汐 AI | 运营主体为宁波应汐网络科技有限公司，面向个人创作者、漫剧工作室与开发者，提供文本、图片及视频模型 API，服务于 AI 绘图、分镜设计与视频创作。 | [yingxi.org](https://yingxi.org) |
 
 --------
 
@@ -147,7 +148,8 @@
 - **任务系统**：异步队列、进度与日志、取消和重试，登录后跨设备同步。
 - **存储**：媒体可存放在后端数据目录、阿里云 OSS 或腾讯云 COS。
 - **明暗主题**：工作台支持明暗主题切换。
-- **社区技能**：[judian-skills](https://github.com/itsWyatt-K/judian-skills) 提供 34 个场景域包索引。安装方式：技能页 → 安装技能 → GitHub 标签 → 仓库地址填 `https://github.com/itsWyatt-K/judian-skills`，子目录填 `skills/drama/story-structure-engine` 这类域包路径。
+- **社区技能**：短剧导演、运镜、分镜、H3 视频提示词和电商出图方法随安装提供。技能页可查看来源、选择 GitHub 子目录，并同步后续版本。[内置技能与更新](docs/content/docs/backend/skill-curation.mdx)
+- **灵感大厅**：沿用现有安装或升级流程即可获得配套内容包，管理员也可以单独更新图库。[灵感内容更新](docs/content/docs/overview/inspiration-content.mdx)
 
 <p align="center">
   <img src="assets/screenshots/storyboard-dark.jpg" alt="暗色主题下的短剧分镜视图" width="100%">

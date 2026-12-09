@@ -299,7 +299,7 @@ func (r *Repository) LatestAPICallForTask(taskID string) (model.ApiCallLog, erro
 		return model.ApiCallLog{}, nil
 	}
 	var log model.ApiCallLog
-	err := r.db.Select("status,status_code,error_code,error").Where("task_id = ? AND request_kind <> ?", taskID, "poll").
+	err := r.db.Select("status,status_code,error_code,error,provider_status").Where("task_id = ? AND request_kind <> ?", taskID, "poll").
 		Order("created_at DESC").Limit(1).Find(&log).Error
 	return log, err
 }
@@ -350,7 +350,7 @@ func visibleAPICallLogQuery(query *gorm.DB) *gorm.DB {
 
 func (r *Repository) AsyncMediaAPICallRoot(log model.ApiCallLog) (*model.ApiCallLog, error) {
 	var root model.ApiCallLog
-	query := r.db.Where("capability = ? AND request_kind = ?", log.Capability, "create")
+	query := r.db.Where("capability = ? AND request_kind = ? AND method <> ?", log.Capability, "create", "INTERNAL")
 	if log.TaskID != "" {
 		query = query.Where("task_id = ?", log.TaskID)
 	} else {

@@ -40,7 +40,9 @@ export function VideoSettingsPanel(props: VideoSettingsPanelProps) {
 
 function VideoSettingsControls({ config, operation, onConfigChange, theme, showTitle = true, className = "w-[292px] space-y-3" }: VideoSettingsPanelProps) {
     const modelProfile = modelCapabilityConfigFor(config, config.model).video!;
-    const profile = operation ? videoProfileForOperation(modelProfile, operation) : modelProfile;
+    const operationProfile = operation ? videoProfileForOperation(modelProfile, operation) : modelProfile;
+    const draft = config.videoDraftMode ? operationProfile.draft : undefined;
+    const profile = draft ? { ...operationProfile, resolutions: [draft.resolution], defaultResolution: draft.resolution } : operationProfile;
     const priceTiers = modelPriceTiers(config);
     if (resolveModelRequestConfig(config, config.model).interfaceType === "volcengine-jimeng-video") {
         return <JiMengVideoSettingsPanel config={config} profile={profile} priceTiers={priceTiers} onConfigChange={onConfigChange} theme={theme} showTitle={showTitle} className={className} />;
@@ -263,8 +265,8 @@ function OptionPill({ selected, disabled = false, theme, onClick, children }: { 
             type="button"
             disabled={disabled}
             aria-pressed={selected}
-            className="h-8 cursor-pointer whitespace-nowrap rounded-md px-1 text-[var(--fs-label)] font-medium leading-none transition-colors hover:brightness-110 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-1 disabled:cursor-not-allowed disabled:opacity-35"
-            style={{ background: selected ? theme.toolbar.activeBg : "transparent", color: theme.node.text, outlineColor: theme.node.muted }}
+            className="media-option-card h-8 cursor-pointer whitespace-nowrap rounded-md px-1 text-[var(--fs-label)] font-medium leading-none transition-colors hover:brightness-110 focus-visible:outline focus-visible:outline-1 focus-visible:outline-offset-1 disabled:cursor-not-allowed disabled:opacity-35"
+            style={{ background: `var(${selected ? "--media-option-selected" : "--media-option-bg"}, ${selected ? theme.toolbar.activeBg : "transparent"})`, color: theme.node.text, outlineColor: theme.node.muted }}
             onMouseDown={(event) => event.stopPropagation()}
             onClick={onClick}
         >

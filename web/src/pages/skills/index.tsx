@@ -44,6 +44,7 @@ import { fallbackSkillCategories, formatSkillCount, skillAccent, skillCategoryLa
 import { SkillDetailModal } from "@/pages/skills/skill-detail-drawer";
 import { SkillEditorDrawer } from "@/pages/skills/skill-editor-drawer";
 import { SkillInstallModal } from "@/pages/skills/skill-install-modal";
+import { SkillShowcaseCover } from "@/pages/skills/skill-showcase-cover";
 import {
     addSkill,
     createSkillLibraryCategory,
@@ -507,7 +508,9 @@ export default function SkillsPage() {
     return (
         <>
             <WorkspacePage className="library-page skills-library-page" grid>
-                <PageHeader title="技能库" description="把提示词、角色设定和创作方法，变成随时可用的能力。" />
+                <div className="studio-band skills-library-band">
+                    <PageHeader title="技能库" description="把提示词、角色设定和创作方法，变成随时可用的能力。" />
+                </div>
 
                 <div className="skills-browser">
                     <aside className="skills-rail" aria-label="技能导航">
@@ -898,6 +901,7 @@ function SkillCard({
                 </div>
             </div>
 
+            <SkillShowcaseCover media={skill.showcaseMedia} variant="card" />
             <p className="skill-tile-description">{skill.description || "暂无技能简介"}</p>
 
             <div className="skill-tile-footer">

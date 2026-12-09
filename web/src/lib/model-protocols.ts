@@ -1,3 +1,5 @@
+import type { ProtocolUpstreamKind } from "./plugins/protocol-upstream";
+
 export type ModelProtocol = string;
 export type ProtocolCapability = "text" | "image" | "video" | "audio";
 export type ModelProtocolParameter = { name: string; type: string; required?: boolean; description?: string; values?: string[]; mapping?: string };
@@ -22,6 +24,7 @@ export type ModelProtocolDefinition = {
     value: ModelProtocol;
     label: string;
     vendor?: string;
+    upstreamKind?: ProtocolUpstreamKind;
     version?: string;
     releases?: ModelProtocolRelease[];
     videoModes?: VideoModelModes;
@@ -72,7 +75,7 @@ export function isVolcengineArkImageProtocol(protocol?: string) {
 }
 
 export function isVolcengineArkVideoProtocol(protocol?: string) {
-    return protocol === "volcengine-ark-video" || protocol === "volcengine-ark-agent-plan-video";
+    return protocol === "volcengine-ark-video" || protocol === "volcengine-ark-seedance-25" || protocol === "volcengine-ark-agent-plan-video";
 }
 
 export function modelProtocolSupportsTokenBilling(capability?: string, protocol?: string) {
