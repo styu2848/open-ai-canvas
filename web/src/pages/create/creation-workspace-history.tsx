@@ -272,7 +272,16 @@ export function buildConversationExportMarkdown(conversation: CreationConversati
     const lines: string[] = [`# ${conversation.title.trim() || translate("create.conversation.untitled")}`, ""];
     for (const message of conversation.messages) {
         const stamp = formatMessageTime(message.createdAt);
-        const modeTag = message.mode && message.mode !== "text" ? (message.mode === "image" ? `[${translate("create.message.imageGeneration")}] ` : `[${translate("create.message.videoGeneration")}] `) : "";
+        const modeTag =
+            message.mode && message.mode !== "text"
+                ? message.mode === "image"
+                    ? `[${translate("create.message.imageGeneration")}] `
+                    : message.mode === "music"
+                      ? `[${translate("create.message.musicGeneration")}] `
+                      : message.mode === "audio"
+                        ? `[${translate("create.message.audioGeneration")}] `
+                        : `[${translate("create.message.videoGeneration")}] `
+                : "";
         const speaker = message.role === "user" ? userName || translate("create.history.exportMe") : assistantName;
         if (message.role === "user") {
             const prompt = displayCreationPrompt(message.content, message.references || []).trim();

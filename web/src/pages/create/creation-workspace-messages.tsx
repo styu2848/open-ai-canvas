@@ -72,8 +72,8 @@ export function CreationMessageView({
                 <span className="creation-message-mark">
                     <Orbit />
                 </span>
-                <strong>{mode === "image" ? "图像生成" : "视频生成"}</strong>
-                {item.status === "done" ? <span className="creation-message-progress-copy">你的{mode === "video" ? "视频" : "图像"}已创建</span> : null}
+                <strong>{mode === "image" ? "图像生成" : mode === "music" ? "音乐生成" : mode === "audio" ? "音频生成" : "视频生成"}</strong>
+                {item.status === "done" ? <span className="creation-message-progress-copy">你的{mode === "video" ? "视频" : mode === "music" ? "音乐" : mode === "audio" ? "音频" : "图像"}已创建</span> : null}
                 {item.status === "done" ? (
                     <button type="button" className="creation-message-variant-action" onClick={onCreateVariant}>
                         <RefreshCw />
@@ -319,7 +319,7 @@ export function MediaResult({
             };
         }
         // 历史记录只把 URL 当作短期 hint；真正恢复依赖稳定 storageKey，展示 URL 由访问缓存按需续签。
-        const resolver = item.mode === "video" ? resolveMediaUrl : resolveImageUrl;
+        const resolver = item.mode === "video" || item.mode === "music" || item.mode === "audio" ? resolveMediaUrl : resolveImageUrl;
         void Promise.all(
             resultStorageKeys.map(async (storageKey, index) => {
                 if (resourceIdFromStorageKey(storageKey)) {
@@ -339,6 +339,7 @@ export function MediaResult({
     }, [item.id, item.mode, resultStorageKeys.join("|"), storedResultUrls.join("|")]);
 
     const isVideo = item.mode === "video";
+    const isMusic = item.mode === "music" || item.mode === "audio";
     // 每个结果的加载状态与重试次数按 storageKey 记录；重试会换一个元素重新请求，并强制续签访问地址。
     const [mediaStates, setMediaStates] = useState<Record<string, "loaded" | "error">>({});
     const [mediaAttempts, setMediaAttempts] = useState<Record<string, number>>({});
@@ -393,7 +394,29 @@ export function MediaResult({
     const pendingImageKeys = !isVideo && resolving ? resultStorageKeys.filter((storageKey) => !resultEntries.some((entry) => entry.key === storageKey)) : [];
     return (
         <div className="creation-media-result">
-            {isVideo ? (
+            {isMusic ? (
+                <div className="creation-audio-result-grid">
+                    {resultEntries.map(({ key, url }) => (
+                        <button
+                            key={key}
+                            type="button"
+                            className="creation-audio-result"
+                            data-media-state={mediaStates[key] || "loading"}
+                            onClick={() => {
+                                if (mediaStates[key] === "error") return retryResultMedia(key);
+                            }}
+                            aria-label={mediaStates[key] === "error" ? "音频加载失败，点击重新加载" : "预览生成音频"}
+                            aria-busy={mediaStates[key] === "loaded" || mediaStates[key] === "error" ? undefined : true}
+                        >
+                            <audio key={`${key}:${mediaAttempts[key] || 0}`} controls preload="metadata" src={url} onLoadedMetadata={() => markResultMedia(key, "loaded")} onError={() => markResultMedia(key, "error")} />
+                            {mediaStates[key] === "error" ? <CreationResultMediaError label="音频加载失败，点击重试" /> : null}
+                            <span>
+                                <Music2 />
+                            </span>
+                        </button>
+                    ))}
+                </div>
+            ) : isVideo ? (
                 <button
                     type="button"
                     className="creation-video-result"
@@ -466,7 +489,7 @@ export function MediaResult({
                 </div>
             )}
             <div className="creation-media-actions">
-                <span>{isVideo ? "视频结果" : `${displayResultUrls.length} 张图片`}</span>
+                <span>{isMusic ? `${displayResultUrls.length} 音频` : isVideo ? "视频结果" : `${displayResultUrls.length} 张图片`}</span>
                 <Button type="link" size="small" loading={openingCanvas} disabled={!canContinueWithResults} title={canContinueWithResults ? undefined : "素材保存完成后才能转入画布"} onClick={() => onContinueCanvas(resultAssetIds)}>
                     添加到画布
                 </Button>
@@ -494,7 +517,7 @@ export function MediaResult({
  */
 export function CreationMediaPending({ item, refreshing, onRefresh, onRetry }: { item: CreationMessage; refreshing: boolean; onRefresh: () => void; onRetry: () => void }) {
     const mode: CreationMode = item.mode || "image";
-    const kind = mode === "video" ? "video" : "image";
+    const kind = mode === "video" ? "video" : mode === "music" || mode === "audio" ? "audio" : "image";
     const phase: GenerationPhase = item.taskIds?.length ? generationTaskPhase({ status: item.generationStatus || "running", stage: item.generationStage, mediaStage: item.generationMediaStage }) : "submitting";
     const uncertain = phase === "uncertain";
     const progress =
@@ -507,7 +530,7 @@ export function CreationMediaPending({ item, refreshing, onRefresh, onRetry }: {
     const hint = generationPhaseHint(phase, kind, item.generationStage);
     const aspectRatio = creationMediaAspectRatio(item.settings?.ratio, mode);
     const specs = creationPendingSpecs(item);
-    const Icon = mode === "video" ? Film : ImageIcon;
+    const Icon = mode === "video" ? Film : mode === "music" || mode === "audio" ? Music2 : ImageIcon;
     return (
         <div
             className={`creation-media-pending is-${mode}`}
@@ -566,6 +589,7 @@ function creationPendingSpecs(item: CreationMessage) {
     if (!settings) return "";
     const ratio = settings.ratio && settings.ratio.toLowerCase() !== "auto" ? settings.ratio : "";
     if (item.mode === "video") return [ratio, settings.seconds ? `${settings.seconds} 秒` : "", settings.videoQuality ? `${settings.videoQuality.replace(/p$/i, "")}P` : ""].filter(Boolean).join(" · ");
+    if (item.mode === "music") return [settings.seconds ? `${settings.seconds} 秒` : ""].filter(Boolean).join(" · ");
     const count = Number(settings.count) || 1;
     return [ratio, count > 1 ? `${count} 张` : ""].filter(Boolean).join(" · ");
 }
@@ -789,6 +813,8 @@ export type CreationThinking = { title: string; hint: string; steps: string[]; a
 
 export function thinkingFor(mode: CreationMode, brandName: string): CreationThinking {
     if (mode === "image") return { title: "正在为你画这一镜", hint: `${brandName}正在理解你的构图意图，并把画面交给模型出图。`, steps: ["理解构图", "定调画风", "生成画面"], activity: "正在理解构图并把画面交给模型出图" };
+    if (mode === "music") return { title: "正在为你谱这段", hint: `${brandName}正在理解你的曲风与情绪，并把旋律交给模型生成。`, steps: ["理解曲风", "定调情绪", "生成音乐"], activity: "正在理解曲风并把旋律交给模型生成" };
+    if (mode === "audio") return { title: "正在为你配音", hint: `${brandName}正在理解台词与音色描述，并把配音交给模型生成。`, steps: ["理解台词", "匹配音色", "生成配音"], activity: "正在理解台词与音色并生成配音" };
     if (mode === "text") return { title: "正在为你写这段", hint: `${brandName}正在梳理你的创作脉络，组织语言与结构。`, steps: ["梳理脉络", "组织语言", "输出段落"], activity: "正在梳理脉络并组织语言" };
     return { title: "正在为你拍这一镜", hint: `${brandName}正在拆解你的镜头脚本，设计运镜与光线，并交给模型渲染成片。`, steps: ["拆解镜头", "设计运镜", "定调布光", "渲染成片"], activity: "正在按导演思路拆解镜头并渲染" };
 }

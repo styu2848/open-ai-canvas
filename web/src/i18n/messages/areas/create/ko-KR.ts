@@ -58,6 +58,8 @@ export const koKR: DeepStringRecord<typeof zhCN> = {
     status: {
         videoGenerated: "영상이 생성되었습니다",
         imageGenerated: "이미지가 생성되었습니다",
+        musicGenerated: "음악이 생성되었습니다",
+        audioGenerated: "음성이 생성되었습니다",
         imagesPartiallyGenerated: "이미지 {{done}}장 생성, {{failed}}장 실패",
         stopped: "중지됨",
         failed: "생성 실패",
@@ -103,11 +105,23 @@ export const koKR: DeepStringRecord<typeof zhCN> = {
         text: "텍스트",
         image: "이미지",
         video: "영상",
+        music: "음악",
+        audio: "음성",
     },
     shotScript: {
         text: "창작 메모",
         image: "화면 지시",
         video: "숏 스크립트",
+        music: "가사",
+        audio: "대사",
+    },
+    music: {
+        lyricsPlaceholder: "가사 입력…",
+        captionPlaceholder: "스타일 설명",
+        durationLabel: "길이 (초)",
+        yourCreated: "음악이 완성되었습니다",
+        resultsLabel: "음악 결과",
+        noModel: "음악 모델이 설정되지 않았습니다. 관리자에게 문의하세요",
     },
     ratio: {
         square: "정사각형",
@@ -174,6 +188,8 @@ export const koKR: DeepStringRecord<typeof zhCN> = {
     message: {
         you: "나",
         imageGeneration: "이미지 생성",
+        musicGeneration: "음악 생성",
+        audioGeneration: "음성 생성",
         videoGeneration: "영상 생성",
     },
     page: {
@@ -202,7 +218,11 @@ export const koKR: DeepStringRecord<typeof zhCN> = {
         noTextResult: "작업에서 텍스트가 반환되지 않았습니다",
         missingTaskId: "생성 작업에 고정 작업 ID가 없습니다",
         imageResultUnavailable: "이미지 결과를 사용할 수 없습니다",
+        musicResultUnavailable: "음성 결과를 사용할 수 없습니다",
         noImageResult: "작업에서 이미지가 반환되지 않았습니다",
+        noMusicResult: "작업에서 음성이 반환되지 않았습니다",
+        noAudioResult: "작업에서 더빙 음성이 반환되지 않았습니다",
+        audioResultUnavailable: "더빙 결과 리소스를 사용할 수 없습니다",
         imagesPartiallyGenerated: "이미지 {{done}}장 생성, {{failed}}장 생성 실패",
         noVideoResult: "작업에서 영상이 반환되지 않았습니다",
         videoResultUnavailable: "영상 결과를 사용할 수 없습니다",

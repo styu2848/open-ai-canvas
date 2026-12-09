@@ -1076,6 +1076,251 @@ html:not(.dark) .app-product-overlays .creation-control-popover-surface {
     outline-offset: 3px;
 }
 
+/* 音频（配音/TTS）tab 参数区：单/多模式、项目名称、角色名、音色描述、已存在音色、性别、保存音色。 */
+.app-user-overlays .creation-audio-fields,
+.app-product-overlays .creation-audio-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 6px 0 0;
+    padding: 8px 10px;
+    border: 1px solid var(--user-border);
+    border-radius: 12px;
+    background: var(--user-surface-muted);
+}
+
+.app-user-overlays .creation-audio-row,
+.app-product-overlays .creation-audio-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.app-user-overlays .creation-audio-group-label,
+.app-product-overlays .creation-audio-group-label {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+}
+
+.app-user-overlays .creation-audio-field,
+.app-product-overlays .creation-audio-field {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.app-user-overlays .creation-audio-field input,
+.app-product-overlays .creation-audio-field input,
+.app-user-overlays .creation-audio-field select,
+.app-product-overlays .creation-audio-field select {
+    min-width: 0;
+    flex: 1;
+    max-width: 260px;
+    height: 24px;
+    padding: 2px 8px;
+    border: 1px solid var(--user-border);
+    border-radius: 7px;
+    background: var(--user-surface);
+    color: var(--user-ink);
+    font-size: 12px;
+}
+
+.app-user-overlays .creation-audio-chip,
+.app-product-overlays .creation-audio-chip {
+    height: 24px;
+    padding: 0 10px;
+    border: 1px solid var(--user-border);
+    border-radius: 999px;
+    background: var(--user-surface);
+    color: var(--user-ink-muted, var(--user-ink));
+    font-size: 12px;
+    cursor: pointer;
+    transition:
+        border-color var(--product-state) var(--product-ease),
+        background var(--product-state) var(--product-ease),
+        color var(--product-state) var(--product-ease);
+}
+
+.app-user-overlays .creation-audio-chip:hover,
+.app-product-overlays .creation-audio-chip:hover {
+    border-color: var(--user-ink-muted, var(--user-border));
+}
+
+.app-user-overlays .creation-audio-chip.is-selected,
+.app-product-overlays .creation-audio-chip.is-selected {
+    border-color: var(--user-ink);
+    background: var(--user-ink);
+    color: var(--user-surface);
+}
+
+.app-user-overlays .creation-audio-chip:focus-visible,
+.app-product-overlays .creation-audio-chip:focus-visible {
+    outline: 2px solid var(--user-focus, var(--user-ink));
+    outline-offset: 2px;
+}
+
+/* 音乐 tab 参数区：时长与风格描述，主输入框里已承载歌词。 */
+.app-user-overlays .creation-music-fields,
+.app-product-overlays .creation-music-fields {
+    display: flex;
+    flex-direction: row;
+    gap: 12px;
+    align-items: center;
+    margin: 6px 0 0;
+    padding: 8px 10px;
+    border: 1px solid var(--user-border);
+    border-radius: 12px;
+    background: var(--user-surface-muted);
+}
+
+.app-user-overlays .creation-music-duration,
+.app-product-overlays .creation-music-duration {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.app-user-overlays .creation-music-caption,
+.app-product-overlays .creation-music-caption {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.app-user-overlays .creation-music-duration input,
+.app-product-overlays .creation-music-duration input {
+    min-width: 0;
+    flex: 1;
+    max-width: 340px;
+    height: 24px;
+    padding: 2px 8px;
+    border: 1px solid var(--user-border);
+    border-radius: 7px;
+    background: var(--user-surface);
+    color: var(--user-ink);
+    font-size: 12px;
+}
+
+.app-user-overlays .creation-music-caption textarea,
+.app-product-overlays .creation-music-caption textarea {
+    min-width: 0;
+    flex: 1;
+    max-width: 340px;
+    min-height: 64px;
+    padding: 6px 8px;
+    border: 1px solid var(--user-border);
+    border-radius: 7px;
+    background: var(--user-surface);
+    color: var(--user-ink);
+    font-size: 12px;
+    line-height: 1.5;
+    resize: vertical;
+}
+
+.app-user-overlays .creation-music-config,
+.app-product-overlays .creation-music-config {
+    flex: 0 0 auto;
+    align-self: center;
+}
+
+.creation-music-config-modal {
+    display: grid;
+    gap: 14px;
+    padding: 4px 2px 2px;
+}
+
+.creation-music-config-duration,
+.creation-music-config-caption {
+    display: grid;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--user-ink-muted, var(--user-ink));
+}
+
+.creation-music-config-duration input {
+    height: 32px;
+    padding: 4px 10px;
+    border: 1px solid var(--user-border);
+    border-radius: 8px;
+    background: var(--user-surface);
+    color: var(--user-ink);
+    font-size: 13px;
+}
+
+.creation-music-config-caption textarea {
+    min-height: 160px;
+    padding: 10px 12px;
+    border: 1px solid var(--user-border);
+    border-radius: 10px;
+    background: var(--user-surface);
+    color: var(--user-ink);
+    font-size: 13px;
+    line-height: 1.6;
+    resize: vertical;
+}
+
+/* 音频结果播放卡片。 */
+.app-user-overlays .creation-audio-result-grid,
+.app-product-overlays .creation-audio-result-grid {
+    display: grid;
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.app-user-overlays .creation-audio-result,
+.app-product-overlays .creation-audio-result {
+    position: relative;
+    display: block;
+    width: min(560px, 100%);
+    min-height: 72px;
+    border: 0;
+    border-radius: 10px;
+    background: #121316;
+}
+
+.app-user-overlays .creation-audio-result audio,
+.app-product-overlays .creation-audio-result audio {
+    width: 100%;
+    min-height: 72px;
+    border-radius: 10px;
+}
+
+.app-user-overlays .creation-audio-result > span,
+.app-product-overlays .creation-audio-result > span {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    display: grid;
+    width: 27px;
+    height: 27px;
+    place-items: center;
+    border-radius: 7px;
+    background: rgba(13, 14, 16, 0.62);
+    color: #fff;
+    opacity: 0;
+    transition: opacity 160ms ease;
+    backdrop-filter: blur(8px);
+}
+
+.app-user-overlays .creation-audio-result:hover > span,
+.app-product-overlays .creation-audio-result:hover > span {
+    opacity: 1;
+}
+
+.app-user-overlays .creation-audio-result span svg,
+.app-product-overlays .creation-audio-result span svg {
+    width: 14px;
+    height: 14px;
+}
+
+.app-user-overlays .creation-audio-result:focus-visible,
+.app-product-overlays .creation-audio-result:focus-visible {
+    outline: 2px solid var(--user-focus, var(--user-ink));
+    outline-offset: 2px;
+}
+
 .creation-reference-drop-hint {
     position: absolute;
     top: -32px;

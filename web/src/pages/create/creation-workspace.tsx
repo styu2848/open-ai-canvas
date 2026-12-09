@@ -5,13 +5,37 @@ import { imageResolutionUsesQuality, imageSizePresets } from "@/lib/image-size-p
 import { createPortal } from "react-dom";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { Button, Popover } from "antd";
+import { AppModal } from "@/components/ui/product/app-modal";
 import { useWorkspaceTopBarMount } from "@/components/layout/workspace-top-bar-extension";
 import { Tooltip } from "@/components/ui/base/tooltip";
 import { Reorder, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import type { Transition } from "motion/react";
 import { type ThinkingLevel, type ThinkingRequest } from "@/lib/text-thinking";
 import { ThinkingLevelSlider } from "@/components/thinking-level-slider";
-import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clock3, Film, History, Image as ImageIcon, LoaderCircle, Maximize2, MessageSquareText, Minimize2, Plus, SlidersHorizontal, Trash2, Waves, X, Orbit, PenLine } from "lucide-react";
+import {
+    ArrowUp,
+    AudioLines,
+    ChevronDown,
+    ChevronLeft,
+    ChevronRight,
+    Clapperboard,
+    Clock3,
+    Film,
+    History,
+    Image as ImageIcon,
+    LoaderCircle,
+    Maximize2,
+    MessageSquareText,
+    Minimize2,
+    Music2,
+    Plus,
+    SlidersHorizontal,
+    Trash2,
+    Waves,
+    X,
+    Orbit,
+    PenLine,
+} from "lucide-react";
 
 import { WorkingGlow } from "@/components/ai/working-indicator";
 import { formatVideoResolutionLabel as videoResolutionLabel } from "@/lib/video-generation-options";
@@ -40,7 +64,7 @@ import type { PromptOptimizerProvider } from "@/lib/plugins/plugin-types";
 import { type CreationReference } from "./creation-references";
 import { hasCreationReferenceDrop, readCreationReferenceDrop, type CreationReferenceDrop } from "./creation-reference-drop";
 import { creationAttachmentKind, type CreationAttachment, type CreationMode } from "./creation-assets";
-import { countOptions, modeLabels, qualityOptions, resolutionOptions, type CreationShotRailEntry } from "./creation-types";
+import { countOptions, isMusicModelConfigured, isSpeechModelConfigured, modeLabels, pickerCapability, qualityOptions, resolutionOptions, type CreationShotRailEntry, type TtsConfigState } from "./creation-types";
 import { creationMessageNeedsResultSync } from "./creation-conversations";
 import "./creation-product.css";
 import "./creation-scrollbars.css";
@@ -183,6 +207,12 @@ type ComposerProps = {
     setRatio: (value: string) => void;
     seconds: string;
     setSeconds: (value: string) => void;
+    /** 音乐 tab：风格描述随任务 metadata.caption；可选，lyrics 走主输入。 */
+    musicCaption: string;
+    setMusicCaption: (value: string) => void;
+    /** 音频（配音/TTS）tab：项目名/角色名/单多模式/音色描述等，随任务 metadata 透传给工作流绑定。 */
+    ttsConfig: TtsConfigState;
+    setTtsConfig: (patch: Partial<TtsConfigState>) => void;
     quality: string;
     setQuality: (value: string) => void;
     imageResolution: string;
@@ -246,7 +276,7 @@ export function CreationComposer(props: ComposerProps) {
     const imageTaskCount = Math.max(1, Math.min(imageBatchLimit, Math.floor(Number(props.count)) || 1));
     // 服务端按单任务报价，图片按每单 1 张询价，显示时再乘实际单数。
     const quoteRequirements = useMemo(() => (props.mode === "image" ? { ...props.modelRequirements, options: { ...props.modelRequirements.options, count: 1 } } : props.modelRequirements), [props.mode, props.modelRequirements]);
-    const quoteRequest = useMemo(() => modelQuoteRequest(props.config, props.model, props.mode, quoteRequirements), [props.config, props.mode, props.model, quoteRequirements]);
+    const quoteRequest = useMemo(() => modelQuoteRequest(props.config, props.model, pickerCapability(props.mode), quoteRequirements), [props.config, props.mode, props.model, quoteRequirements]);
     const [routeQuote, setRouteQuote] = useState<LogicalModelQuote | null>(null);
     const canOptimizePrompt = Boolean(props.promptOptimizerProvider) && (props.mode === "image" || props.mode === "video");
     const optimizerReferences = props.references.filter((reference) => reference.active && reference.kind !== "skill");
@@ -256,7 +286,7 @@ export function CreationComposer(props: ComposerProps) {
         model: modelOptionName(props.model),
         count: props.mode === "image" ? imageTaskCount : 1,
         seconds: props.mode === "video" ? props.seconds : 1,
-        capability: props.mode,
+        capability: pickerCapability(props.mode),
         config: props.config,
         requirements: props.modelRequirements,
     });
@@ -284,7 +314,16 @@ export function CreationComposer(props: ComposerProps) {
     // user knows a new send is possible.
     const showWorkingSpinner = interactionBusy || (props.generationActive && !canSubmit);
     const showWorkingGlow = props.generationActive && !canSubmit;
-    const placeholder = props.mode === "text" ? "描述你的故事、角色或想继续讨论的创意" : props.mode === "image" ? "描述画面、人物、场景、构图与风格" : "描述镜头内容、运动、光线与节奏";
+    const placeholder =
+        props.mode === "text"
+            ? "描述你的故事、角色或想继续讨论的创意"
+            : props.mode === "image"
+              ? "描述画面、人物、场景、构图与风格"
+              : props.mode === "music"
+                ? "输入歌词…"
+                : props.mode === "audio"
+                  ? "输入配音文本；多模式用「角色名: 台词」逐行书写"
+                  : "描述镜头内容、运动、光线与节奏";
     const emptyPlaceholder = "输入你的镜头、画面或故事。也可以添加参考图开始创作";
     const imageReferencesSupported = props.imageProfile.references.maxImages > 0;
     const referencesSupported = props.mode === "image" ? imageReferencesSupported : props.mode !== "video" || props.maxReferences > 0;
@@ -602,7 +641,8 @@ export function CreationComposer(props: ComposerProps) {
                         config={props.config}
                         value={props.model}
                         onChange={props.onModelChange}
-                        capability={props.mode}
+                        capability={pickerCapability(props.mode)}
+                        modelFilter={props.mode === "music" ? (model) => isMusicModelConfigured(props.config, model) : props.mode === "audio" ? (model) => isSpeechModelConfigured(props.config, model) : undefined}
                         requirements={props.modelRequirements}
                         className="creation-model-picker"
                         placeholder={`选择${modeLabels[props.mode]}模型`}
@@ -610,6 +650,8 @@ export function CreationComposer(props: ComposerProps) {
                         showOptionPrices
                         variant="creation"
                     />
+                    {props.mode === "music" ? <MusicControls seconds={props.seconds} setSeconds={props.setSeconds} caption={props.musicCaption} setCaption={props.setMusicCaption} /> : null}
+                    {props.mode === "audio" ? <AudioControls tts={props.ttsConfig} setTts={props.setTtsConfig} /> : null}
                     {props.mode === "video" || (props.mode === "image" && imageSettingsSupported) ? <GenerationSettingsMenu {...props} /> : null}
                     {props.mode === "video" ? <DurationMenu profile={props.videoProfile} seconds={props.seconds} onChange={props.setSeconds} /> : null}
                     {props.mode === "text" ? (
@@ -713,6 +755,8 @@ const creationModeItems: { mode: CreationMode; icon: ReactNode; label: string }[
     { mode: "video", icon: <Film />, label: "视频" },
     { mode: "image", icon: <ImageIcon />, label: "图片" },
     { mode: "text", icon: <MessageSquareText />, label: "文本" },
+    { mode: "music", icon: <Music2 />, label: "音乐" },
+    { mode: "audio", icon: <AudioLines />, label: "音频" },
 ];
 
 type CreationModeKey = CreationMode | "agent";
@@ -780,7 +824,14 @@ function CreationModeTabs({ mode, onModeChange, orientation = "horizontal" }: { 
     const indicator = (pressed: boolean) => (pressed ? <motion.span layoutId={`creation-mode-indicator-${orientation}`} className="creation-mode-indicator" aria-hidden transition={reducedMotion ? { duration: 0 } : aceternityMotion.spring.dock} /> : null);
     return (
         <LayoutGroup id={`creation-mode-tabs-${orientation}`}>
-            <div className="creation-mode-tabs" role="group" aria-label="创作模式" data-active-mode={mode} data-orientation={orientation} style={{ gridTemplateColumns: orientation === "vertical" ? "minmax(0, 1fr)" : "repeat(3, minmax(0, 1fr))" }}>
+            <div
+                className="creation-mode-tabs"
+                role="group"
+                aria-label="创作模式"
+                data-active-mode={mode}
+                data-orientation={orientation}
+                style={{ gridTemplateColumns: orientation === "vertical" ? "minmax(0, 1fr)" : `repeat(${creationModeItems.length}, minmax(0, 1fr))` }}
+            >
                 {creationModeItems.map((item) => (
                     <button key={item.mode} type="button" className="creation-mode-button" data-mode={item.mode} aria-pressed={item.mode === mode} aria-label={`${item.label}生成`} onClick={() => onModeChange(item.mode)}>
                         {indicator(item.mode === mode)}
@@ -962,6 +1013,99 @@ function SettingSection({ title, value, children }: { title: string; value?: str
             </header>
             {children}
         </section>
+    );
+}
+
+// 音乐 tab 参数区：时长秒数（主输入框里已承载歌词）和风格描述。
+// 值随任务 metadata{seconds, caption}；ComfyUI 音乐工作流绑定把 metadata: 前缀取值到节点。
+function MusicControls({ seconds, setSeconds, caption, setCaption }: { seconds: string; setSeconds: (value: string) => void; caption: string; setCaption: (value: string) => void }) {
+    const [configOpen, setConfigOpen] = useState(false);
+    return (
+        <div className="creation-music-fields">
+            <label className="creation-music-duration">
+                <span>时长（秒）</span>
+                <input type="text" inputMode="numeric" pattern="[0-9]*" value={seconds} onChange={(event) => setSeconds(String(Math.max(5, Math.min(300, Number(event.target.value) || 30))))} aria-label={`音乐时长秒数，范围 5 到 300`} />
+            </label>
+            <label className="creation-music-caption">
+                <span>风格描述（可选）</span>
+                <textarea value={caption} onChange={(event) => setCaption(String(event.target.value))} rows={3} aria-label="音乐风格描述，曲风、BPM、情绪" />
+            </label>
+            <button type="button" className="creation-chat-control creation-music-config" onClick={() => setConfigOpen(true)} aria-label="打开音乐配置窗口" aria-haspopup="dialog">
+                <SlidersHorizontal aria-hidden="true" />
+                <span>配置</span>
+            </button>
+            <AppModal
+                open={configOpen}
+                title="音乐配置"
+                width={560}
+                onCancel={() => setConfigOpen(false)}
+                footer={[
+                    <Button key="done" type="primary" onClick={() => setConfigOpen(false)}>
+                        完成
+                    </Button>,
+                ]}
+            >
+                <div className="creation-music-config-modal">
+                    <label className="creation-music-config-duration">
+                        <span>时长（秒）</span>
+                        <input type="text" inputMode="numeric" pattern="[0-9]*" value={seconds} onChange={(event) => setSeconds(String(Math.max(5, Math.min(300, Number(event.target.value) || 30))))} aria-label="音乐时长秒数，范围 5 到 300" />
+                    </label>
+                    <label className="creation-music-config-caption">
+                        <span>风格描述（可选）</span>
+                        <textarea value={caption} onChange={(event) => setCaption(String(event.target.value))} rows={8} placeholder="曲风、BPM、情绪、乐器、氛围…" aria-label="音乐风格描述，曲风、BPM、情绪" />
+                    </label>
+                </div>
+            </AppModal>
+        </div>
+    );
+}
+
+// 音频（配音/TTS）tab 参数区：单/多模式、项目名称、角色名、音色描述、已存在音色、性别、保存音色。
+// 值随任务 metadata{switch, script_title, speaker_custom, instruct, speaker, sex, save_voice} 透传；
+// ComfyUI 工作流绑定按 metadata: 前缀取值到节点（空值不发送，节点保留工作流默认）。
+function AudioControls({ tts, setTts }: { tts: TtsConfigState; setTts: (patch: Partial<TtsConfigState>) => void }) {
+    return (
+        <div className="creation-audio-fields">
+            <div className="creation-audio-row">
+                <span className="creation-audio-group-label" role="group" aria-label="单多模式切换">
+                    <button type="button" className={`creation-audio-chip${!tts.dialogueMode ? " is-selected" : ""}`} aria-pressed={!tts.dialogueMode} onClick={() => setTts({ dialogueMode: false })}>
+                        单模式
+                    </button>
+                    <button type="button" className={`creation-audio-chip${tts.dialogueMode ? " is-selected" : ""}`} aria-pressed={tts.dialogueMode} onClick={() => setTts({ dialogueMode: true })}>
+                        多模式
+                    </button>
+                </span>
+                <label className="creation-audio-field">
+                    <span>项目名称</span>
+                    <input value={tts.scriptTitle} onChange={(event) => setTts({ scriptTitle: event.target.value.trim() })} placeholder="多项目区分，中英文、无特殊字符" aria-label="项目名称，用于区分多项目音色设计" />
+                </label>
+                <label className="creation-audio-field">
+                    <span>{tts.dialogueMode ? "角色名（多模式经台词引用）" : "角色名（单模式必填）"}</span>
+                    <input value={tts.speakerCustom} onChange={(event) => setTts({ speakerCustom: event.target.value.trim() })} placeholder={tts.dialogueMode ? "可不填" : "要设计的角色名"} disabled={tts.dialogueMode} aria-label="角色名 speaker_custom" />
+                </label>
+            </div>
+            <div className="creation-audio-row">
+                <label className="creation-audio-field">
+                    <span>音色描述</span>
+                    <input value={tts.instruct} onChange={(event) => setTts({ instruct: event.target.value })} placeholder="单模式设计音色时：音色特点、语速、语气" aria-label="角色音色描述 instruct" />
+                </label>
+                <label className="creation-audio-field">
+                    <span>已存在音色</span>
+                    <input value={tts.speaker} onChange={(event) => setTts({ speaker: event.target.value.trim() })} placeholder="复用已设计角色时填写" aria-label="已存在的音色名 speaker" />
+                </label>
+                <label className="creation-audio-field">
+                    <span>性别</span>
+                    <select value={tts.sex} onChange={(event) => setTts({ sex: event.target.value })} aria-label="音色性别 male/female/auto">
+                        <option value="auto">auto</option>
+                        <option value="male">male</option>
+                        <option value="female">female</option>
+                    </select>
+                </label>
+                <button type="button" className={`creation-audio-chip is-toggle${tts.saveVoice ? " is-selected" : ""}`} aria-pressed={tts.saveVoice} onClick={() => setTts({ saveVoice: !tts.saveVoice })}>
+                    保存音色
+                </button>
+            </div>
+        </div>
     );
 }
 

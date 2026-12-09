@@ -202,7 +202,7 @@ export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) 
 
     /** 图片 / 视频 / 文本是库里的两大主类（文本较少），按当前视图与来源统计数量。 */
     const modeCounts = useMemo(() => {
-        const counts: Record<ModeFilter, number> = { all: 0, image: 0, video: 0, text: 0 };
+        const counts: Record<ModeFilter, number> = { all: 0, image: 0, video: 0, text: 0, music: 0, audio: 0 };
         const pool = view === "hidden" ? hiddenItems : resolved;
         const favoriteSet = new Set(favorites);
         for (const item of pool) {

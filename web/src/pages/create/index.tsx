@@ -72,7 +72,21 @@ import {
     type CreationAttachment,
 } from "./creation-assets";
 import { creationLibraryDisabledReason, creationLibrarySelectionToAttachments } from "./creation-library";
-import { defaultCreationMode, modeLabels, type CreationConversation, type CreationMessage, type CreationMode, type CreationRetryContext, type CreationSettings, type CreationShotRailEntry, type CreationStatus } from "./creation-types";
+import {
+    defaultCreationMode,
+    isMusicModelConfigured,
+    isSpeechModelConfigured,
+    modeLabels,
+    pickerCapability,
+    type CreationConversation,
+    type CreationMessage,
+    type CreationMode,
+    type CreationRetryContext,
+    type CreationSettings,
+    type CreationShotRailEntry,
+    type CreationStatus,
+    type TtsConfigState,
+} from "./creation-types";
 import {
     attachCreationTaskContexts,
     completedCreationGenerationTask,
@@ -197,6 +211,10 @@ export default function CreatePage() {
     const addedSkillsRequestedRef = useRef(false);
     const [ratio, setRatio] = useState("16:9");
     const [seconds, setSeconds] = useState("6");
+    // 音乐 tab：风格描述（可选）随任务 metadata.caption 送给 ComfyUI 音乐工作流绑定。
+    const [musicCaption, setMusicCaption] = useState("");
+    // 音频（配音/TTS）tab：单/多模式、项目名、角色名、音色描述等，随任务 metadata 送给工作流绑定。
+    const [ttsConfig, setTtsConfig] = useState<TtsConfigState>({ scriptTitle: "", speakerCustom: "", dialogueMode: false, instruct: "", speaker: "", sex: "auto", saveVoice: true });
     const [quality, setQuality] = useState("auto");
     const [imageResolution, setImageResolution] = useState("auto");
     const [imageParameters, setImageParameters] = useState("{}");
@@ -249,11 +267,11 @@ export default function CreatePage() {
         () => conversations.filter((conversation) => conversation.id === activeId || conversation.messages.length > 0).sort((left, right) => conversationTimestamp(right.updatedAt) - conversationTimestamp(left.updatedAt)),
         [activeId, conversations],
     );
-    const preferredModel = mode === "text" ? config.textModel : mode === "image" ? config.imageModel : config.videoModel;
+    const preferredModel = mode === "text" ? config.textModel : mode === "image" ? config.imageModel : mode === "music" ? config.audioModel : mode === "audio" ? config.ttsModel : config.videoModel;
     const hasPrompt = Boolean(prompt.trim());
     const modelRequirements = useMemo<ModelRequirements>(
         () => ({
-            capability: mode,
+            capability: pickerCapability(mode),
             input: {
                 textCount: hasPrompt ? 1 : 0,
                 imageCount: attachments.filter(isImageAttachment).length,
@@ -285,7 +303,11 @@ export default function CreatePage() {
                 ? creationVideoConfig(config, selectedModel, { ratio, seconds, videoQuality })
                 : mode === "image"
                   ? { ...config, model: selectedModel, imageModel: selectedModel, size: ratio, quality, imageResolution, imageParameters, count }
-                  : config,
+                  : mode === "music"
+                    ? { ...config, model: selectedModel, audioModel: selectedModel }
+                    : mode === "audio"
+                      ? { ...config, model: selectedModel, audioModel: selectedModel, ttsModel: selectedModel }
+                      : config,
         [config, mode, ratio, seconds, selectedModel, videoQuality, quality, imageResolution, imageParameters, count],
     );
     const imageProfile = useMemo(() => modelCapabilityConfigFor(config, selectedModel).image!, [config, selectedModel]);
@@ -585,7 +607,14 @@ export default function CreatePage() {
                                     runtime.applyGenerationConsumerEffect(item, effectKey, (current) => ({
                                         ...current,
                                         status: "done" as const,
-                                        content: current.mode === "video" ? t("create.status.videoGenerated") : t("create.status.imageGenerated"),
+                                        content:
+                                            current.mode === "video"
+                                                ? t("create.status.videoGenerated")
+                                                : current.mode === "music"
+                                                  ? t("create.status.musicGenerated")
+                                                  : current.mode === "audio"
+                                                    ? t("create.status.audioGenerated")
+                                                    : t("create.status.imageGenerated"),
                                         error: undefined,
                                         errorKind: undefined,
                                         syncInterrupted: undefined,
@@ -726,10 +755,10 @@ export default function CreatePage() {
         if (workspaceTeamId && next !== "text") return;
         setMode(next);
         rememberMode(next);
-        const nextModels = selectableModelsByCapability(config, next);
-        const current = next === "text" ? config.textModel : next === "image" ? config.imageModel : config.videoModel;
+        const nextModels = selectableModelsByCapability(config, pickerCapability(next)).filter((model) => (next === "music" ? isMusicModelConfigured(config, model) : next === "audio" ? isSpeechModelConfigured(config, model) : true));
+        const current = next === "text" ? config.textModel : next === "image" ? config.imageModel : next === "music" ? config.audioModel : next === "audio" ? config.ttsModel : config.videoModel;
         if (!nextModels.includes(current) && nextModels[0]) {
-            updateConfig(next === "text" ? "textModel" : next === "image" ? "imageModel" : "videoModel", nextModels[0]);
+            updateConfig(next === "text" ? "textModel" : next === "image" ? "imageModel" : next === "music" ? "audioModel" : next === "audio" ? "ttsModel" : "videoModel", nextModels[0]);
         }
     };
 
@@ -1240,6 +1269,89 @@ export default function CreatePage() {
                 }
                 if (failedCount) toast.warning(t("create.page.imagesPartiallyGenerated", { done: resultUrls.length, failed: failedCount }));
                 updateOriginAssistant((item) => ({ ...item, content: failedCount ? t("create.status.imagesPartiallyGenerated", { done: resultUrls.length, failed: failedCount }) : t("create.status.imageGenerated") }));
+            } else if (mode === "music") {
+                // 音乐走既有 audio 任务链路；lyrics/caption/seconds 由 ComfyUI 工作流绑定从 input.metadata 取值。
+                const result = await runtime.runGenerationOperationOnce(retryContext?.clientOperationId, () =>
+                    runtime.runBackendGenerationTask({
+                        mode: "audio",
+                        prompt: expandedPrompt,
+                        config: requestConfig,
+                        signal: requestLifecycle.signal,
+                        metadata: { source: "create-page", conversationId: activeConversation.id, messageId: assistantMessage.id, lyrics: expandedPrompt, caption: musicCaption || undefined, seconds: Number(seconds) },
+                        onTaskUpdate: bindTask,
+                        ...retryContext,
+                    }),
+                );
+                const audio = result.audio || (result.audios || [])[0];
+                if (!audio?.dataUrl && !audio?.storageKey) throw new Error(t("create.page.noMusicResult"));
+                const taskId = Array.from(boundTaskIds)[0];
+                if (!taskId) throw new Error(t("create.page.missingTaskId"));
+                const task = completedCreationGenerationTask(runtime, { taskId, task: boundTasks.get(taskId), mode: "music", prompt: expandedPrompt, result, conversationId: activeConversation.id, messageId: assistantMessage.id });
+                const materialized = await runtime.consumeGenerationTaskMessage(
+                    task,
+                    assistantMessage.id,
+                    async ({ resultUrls, resultStorageKeys, effectKey }) => {
+                        await updateOriginAssistant(
+                            (item) =>
+                                runtime.applyGenerationConsumerEffect(item, effectKey, (current) => ({
+                                    ...current,
+                                    status: "done" as const,
+                                    content: t("create.status.musicGenerated"),
+                                    resultUrls,
+                                    ...(resultStorageKeys.length ? { resultStorageKeys } : {}),
+                                })).value,
+                        );
+                    },
+                    { signal: requestLifecycle.signal },
+                );
+                if (!runtime.generationTaskMaterializedUrls(materialized)[0]) throw new Error(t("create.page.musicResultUnavailable"));
+            } else if (mode === "audio") {
+                // 音频（配音/TTS）走既有 audio 任务链路；单/多模式、项目名、角色名、音色描述等由 ComfyUI 工作流绑定从 input.metadata 取值。
+                const result = await runtime.runGenerationOperationOnce(retryContext?.clientOperationId, () =>
+                    runtime.runBackendGenerationTask({
+                        mode: "audio",
+                        prompt: expandedPrompt,
+                        config: requestConfig,
+                        signal: requestLifecycle.signal,
+                        metadata: {
+                            source: "create-page",
+                            conversationId: activeConversation.id,
+                            messageId: assistantMessage.id,
+                            script_title: ttsConfig.scriptTitle || undefined,
+                            speaker_custom: ttsConfig.speakerCustom || undefined,
+                            switch: ttsConfig.dialogueMode,
+                            instruct: ttsConfig.instruct || undefined,
+                            speaker: ttsConfig.speaker || undefined,
+                            sex: ttsConfig.sex || undefined,
+                            save_voice: ttsConfig.saveVoice,
+                        },
+                        onTaskUpdate: bindTask,
+                        ...retryContext,
+                    }),
+                );
+                const audio = result.audio || (result.audios || [])[0];
+                if (!audio?.dataUrl && !audio?.storageKey) throw new Error(t("create.page.noAudioResult"));
+                const taskId = Array.from(boundTaskIds)[0];
+                if (!taskId) throw new Error(t("create.page.missingTaskId"));
+                const task = completedCreationGenerationTask(runtime, { taskId, task: boundTasks.get(taskId), mode: "audio", prompt: expandedPrompt, result, conversationId: activeConversation.id, messageId: assistantMessage.id });
+                const materialized = await runtime.consumeGenerationTaskMessage(
+                    task,
+                    assistantMessage.id,
+                    async ({ resultUrls, resultStorageKeys, effectKey }) => {
+                        await updateOriginAssistant(
+                            (item) =>
+                                runtime.applyGenerationConsumerEffect(item, effectKey, (current) => ({
+                                    ...current,
+                                    status: "done" as const,
+                                    content: t("create.status.audioGenerated"),
+                                    resultUrls,
+                                    ...(resultStorageKeys.length ? { resultStorageKeys } : {}),
+                                })).value,
+                        );
+                    },
+                    { signal: requestLifecycle.signal },
+                );
+                if (!runtime.generationTaskMaterializedUrls(materialized)[0]) throw new Error(t("create.page.audioResultUnavailable"));
             } else {
                 const result = await runtime.runGenerationOperationOnce(retryContext?.clientOperationId, () =>
                     runtime.runBackendGenerationTask({
@@ -1473,7 +1585,7 @@ export default function CreatePage() {
         setPrompt(item.content);
         setAttachments(item.attachments ? [...item.attachments] : []);
         setDraftReferences(item.references ? [...item.references] : []);
-        if (item.model) updateConfig(nextMode === "text" ? "textModel" : nextMode === "image" ? "imageModel" : "videoModel", item.model);
+        if (item.model) updateConfig(nextMode === "text" ? "textModel" : nextMode === "image" ? "imageModel" : nextMode === "music" ? "audioModel" : nextMode === "audio" ? "ttsModel" : "videoModel", item.model);
         if (!nextSettings) return;
         setRatio(nextSettings.ratio);
         setSeconds(nextSettings.seconds);
@@ -1622,7 +1734,11 @@ export default function CreatePage() {
         imageProfile,
         videoProfile,
         config: generationConfig,
-        onModelChange: (value: string) => updateConfig(mode === "text" ? "textModel" : mode === "image" ? "imageModel" : "videoModel", value),
+        onModelChange: (value: string) => updateConfig(mode === "text" ? "textModel" : mode === "image" ? "imageModel" : mode === "music" ? "audioModel" : mode === "audio" ? "ttsModel" : "videoModel", value),
+        musicCaption,
+        setMusicCaption: (value: string) => setMusicCaption(value),
+        ttsConfig,
+        setTtsConfig: (patch: Partial<TtsConfigState>) => setTtsConfig((current) => ({ ...current, ...patch })),
         ratio,
         setRatio: setComposerRatio,
         seconds,

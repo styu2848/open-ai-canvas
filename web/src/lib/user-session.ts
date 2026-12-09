@@ -261,6 +261,8 @@ export function systemChannelModelChannels(channels: PublicChannelCatalog[]): Mo
                     description: model.description || "",
                     icon: model.icon || "",
                     capability: model.capability as ModelCapability,
+                    // 目录已把 music / speech 写在模型行上；这里只做白名单校验后透传，供创作页音乐 tab 过滤。
+                    audioKind: model.audioKind === "music" || model.audioKind === "speech" ? model.audioKind : undefined,
                     protocol: model.protocol as any,
                     textWire: isTextWire(model.textWire) ? model.textWire : undefined,
                     pricePolicy: "channel" as const,

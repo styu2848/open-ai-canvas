@@ -105,6 +105,8 @@ export type ModelChannel = {
         description?: string;
         icon?: string;
         capability: ModelCapability;
+        /** 仅音频模型：音乐创作 tab 用它区分 music / speech；与后端目录字段一致。 */
+        audioKind?: "music" | "speech";
         protocol?: ModelProtocol;
         /** 仅系统渠道：模型目录按插件 create 路径识别的文本请求格式。 */
         textWire?: TextWire;
@@ -146,6 +148,8 @@ export type AiConfig = {
     videoModel: string;
     textModel: string;
     audioModel: string;
+    /** 音频（配音/TTS）tab 的独立选择；与音乐 tab 的 audioModel 分开记，互不覆盖。 */
+    ttsModel: string;
     audioMode?: string;
     audioVoice: string;
     audioFormat: string;
@@ -203,6 +207,7 @@ export const defaultConfig: AiConfig = {
     videoModel: "",
     textModel: "",
     audioModel: "",
+    ttsModel: "",
     audioVoice: "alloy",
     audioFormat: "mp3",
     audioSpeed: "1",
@@ -465,6 +470,7 @@ export function normalizeConfigSnapshot(snapshot: ConfigStoreSnapshot | undefine
             videoModel: normalizeSelectedModel(config.videoModel, channels, videoModels),
             textModel: normalizeSelectedModel(config.textModel || model, channels, textModels),
             audioModel: normalizeSelectedModel(config.audioModel || defaultConfig.audioModel, channels, audioModels),
+            ttsModel: normalizeSelectedModel(config.ttsModel || defaultConfig.ttsModel, channels, audioModels),
             audioVoice: config.audioVoice || defaultConfig.audioVoice,
             audioFormat: config.audioFormat || defaultConfig.audioFormat,
             audioSpeed: config.audioSpeed || defaultConfig.audioSpeed,
@@ -603,7 +609,7 @@ function normalizeChannels(config: AiConfig, ensureDefault = true) {
                 baseUrl: config.baseUrl || defaultConfig.baseUrl,
                 apiKey: config.apiKey || "",
                 apiFormat: config.apiFormat || defaultConfig.apiFormat,
-                models: uniqueRawModels([...(config.models || []), config.model, config.imageModel, config.videoModel, config.textModel, config.audioModel]),
+                models: uniqueRawModels([...(config.models || []), config.model, config.imageModel, config.videoModel, config.textModel, config.audioModel, config.ttsModel]),
             }),
         );
     }

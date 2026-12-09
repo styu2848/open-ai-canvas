@@ -58,6 +58,8 @@ export const jaJP: DeepStringRecord<typeof zhCN> = {
     status: {
         videoGenerated: "動画を生成しました",
         imageGenerated: "画像を生成しました",
+        musicGenerated: "音楽を生成しました",
+        audioGenerated: "音声を生成しました",
         imagesPartiallyGenerated: "{{done}} 枚の画像を生成、{{failed}} 枚が失敗",
         stopped: "停止しました",
         failed: "生成に失敗しました",
@@ -103,11 +105,23 @@ export const jaJP: DeepStringRecord<typeof zhCN> = {
         text: "テキスト",
         image: "画像",
         video: "動画",
+        music: "音楽",
+        audio: "音声",
     },
     shotScript: {
         text: "制作メモ",
         image: "画面指示",
         video: "ショット台本",
+        music: "歌詞",
+        audio: "せりふ",
+    },
+    music: {
+        lyricsPlaceholder: "歌詞を入力…",
+        captionPlaceholder: "スタイル説明",
+        durationLabel: "長さ（秒）",
+        yourCreated: "音楽が完成しました",
+        resultsLabel: "音楽の結果",
+        noModel: "音楽モデルが設定されていません。管理者にお問い合わせください",
     },
     ratio: {
         square: "正方形",
@@ -174,6 +188,8 @@ export const jaJP: DeepStringRecord<typeof zhCN> = {
     message: {
         you: "あなた",
         imageGeneration: "画像生成",
+        musicGeneration: "音楽生成",
+        audioGeneration: "音声生成",
         videoGeneration: "動画生成",
     },
     page: {
@@ -202,7 +218,11 @@ export const jaJP: DeepStringRecord<typeof zhCN> = {
         noTextResult: "タスクからテキストが返されませんでした",
         missingTaskId: "生成タスクに安定したタスク ID がありません",
         imageResultUnavailable: "画像の結果を利用できません",
+        musicResultUnavailable: "音声の結果を利用できません",
         noImageResult: "タスクから画像が返されませんでした",
+        noMusicResult: "タスクから音声が返されませんでした",
+        noAudioResult: "タスクから吹き替え音声が返されませんでした",
+        audioResultUnavailable: "吹き替え音声の結果を利用できません",
         imagesPartiallyGenerated: "{{done}} 枚の画像を生成、{{failed}} 枚の生成に失敗",
         noVideoResult: "タスクから動画が返されませんでした",
         videoResultUnavailable: "動画の結果を利用できません",
