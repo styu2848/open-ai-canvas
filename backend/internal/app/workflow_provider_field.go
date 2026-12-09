@@ -132,7 +132,15 @@ func (f *WorkflowField) UnmarshalJSON(data []byte) error {
 	if !workflowFieldRawHas(raw, "sourceFromUpstream") && workflowFieldRawHas(raw, "source_from_upstream") {
 		f.SourceFromUpstream = workflowFieldRawBool(raw, f.SourceFromUpstream, "source_from_upstream")
 	}
-	if !sourceConfigured && !sourceFromUpstreamConfigured && strings.TrimSpace(f.Source) == "" {
+	// 解析器生成的「保留字面默认值」字段会显式写 sourceAutomatic:false：
+	// 它们没有 source 是有意为之（值来自节点图本身），不能再按字段名推断动态来源，
+	// 否则名为 resolution 的 INT 输入会被绑到画布 SIZE，把 "16:9" 字符串写进整数输入。
+	sourceLiteral := false
+	if rawValue, ok := raw["sourceAutomatic"]; ok {
+		literal, err := strconv.ParseBool(strings.TrimSpace(string(rawValue)))
+		sourceLiteral = err == nil && !literal
+	}
+	if !sourceConfigured && !sourceFromUpstreamConfigured && strings.TrimSpace(f.Source) == "" && !sourceLiteral {
 		// 旧工作流没有保存动态来源时，按字段语义恢复宽高、数量、媒体等画布输入绑定。
 		f.Source = workflowDynamicSource(f.FieldName, f.FieldType)
 	}

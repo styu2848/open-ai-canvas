@@ -5,6 +5,14 @@ description: 影策后端核心持久化表与状态边界
 
 # 后端数据库
 
+## ComfyUI 工作流绑定（Schema 110）
+
+`comfyui_workflow_bindings` 为 `channel_models` 增加四列：`workflow_json`、`workflow_fields`、`workflow_outputs`（均为 TEXT，保存 ComfyUI 的 API 格式节点图、节点字段绑定与产物节点声明）与 `audio_kind`（`varchar(16)`、NOT NULL、默认空串；`music` 表示背景音乐，`speech` 表示配音 / TTS，仅音频模型使用）。
+
+迁移只为已存在的 `channel_models` 表补列，不改写既有行；历史模型的新增列保持空值，读取时按「无绑定」处理。回退应用可保留这些列，但删除列会丢失工作流配置，须先备份数据库。
+
+绑定入库而不是沿用浏览器里的配置，是为了让系统渠道能在后端独立复原请求：任务重试、分离式回查与并发出片都不依赖某个客户端本地保存过的 JSON。执行时后端始终以库中绑定为准，`comfyui-workflow-*` 协议会忽略客户端提交的 `workflowJson`，避免调用方向自有 ComfyUI 服务器注入任意节点图。
+
 ## 模型请求插件发行版（Schema 109）
 
 `model_protocol_releases` 增加 `channel_models.protocol_release` 及索引，保存模型绑定的请求包 SHA-256。`tasks.protocol_binding_json` 和 `route_attempts.protocol_binding_json` 在新任务入队、路由尝试时记录版本、上游型号、能力与报价修订，以及渠道连接的 HMAC。快照仅在服务端使用。历史记录的新增列保持空值。

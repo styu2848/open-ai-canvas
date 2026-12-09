@@ -13,7 +13,7 @@ import (
 	"gorm.io/gorm"
 )
 
-const CurrentSchemaVersion int64 = 109
+const CurrentSchemaVersion int64 = 110
 
 const baselineSchemaChecksum = "sha256:open-ai-canvas-schema-v1-20260830"
 const schemaMigrationAppliedAtIndexChecksum = "sha256:schema-migrations-applied-at-index-v2-20260830"
@@ -391,6 +391,27 @@ var schemaMigrations = []migration{
 			return nil
 		}
 		return tx.Migrator().CreateIndex(&model.ChannelModel{}, "ProtocolRelease")
+	}},
+	{version: 110, name: "comfyui_workflow_bindings", checksum: "sha256:comfyui-workflow-bindings-v110", apply: func(tx *gorm.DB) error {
+		// 自部署 ComfyUI 把「工作流图 + 节点绑定 + 输出选择」下沉到渠道模型，
+		// 让系统级模型服务不依赖浏览器本地配置也能复原请求。
+		for _, column := range []struct {
+			entity any
+			name   string
+		}{
+			{&model.ChannelModel{}, "WorkflowJSON"},
+			{&model.ChannelModel{}, "WorkflowFieldsJSON"},
+			{&model.ChannelModel{}, "WorkflowOutputsJSON"},
+			{&model.ChannelModel{}, "AudioKind"},
+		} {
+			if !tx.Migrator().HasTable(column.entity) || tx.Migrator().HasColumn(column.entity, column.name) {
+				continue
+			}
+			if err := tx.Migrator().AddColumn(column.entity, column.name); err != nil {
+				return err
+			}
+		}
+		return nil
 	}},
 }
 

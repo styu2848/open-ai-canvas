@@ -66,16 +66,18 @@ type PublicChannelCatalog struct {
 
 // PublicChannelModel 公开的渠道模型信息（脱敏）
 type PublicChannelModel struct {
-	ID               string                        `json:"id"`
-	ModelKey         string                        `json:"modelKey"`
-	ChannelLabel     string                        `json:"channelLabel"`
-	Tags             []model.ChannelModelTag       `json:"tags"`
-	Description      string                        `json:"description"`
-	DisplayName      string                        `json:"displayName"`
-	SortOrder        int                           `json:"sortOrder"`
-	Icon             string                        `json:"icon"`
-	Capability       string                        `json:"capability"`
-	Protocol         model.ChannelInterfaceType    `json:"protocol"`
+	ID           string                     `json:"id"`
+	ModelKey     string                     `json:"modelKey"`
+	ChannelLabel string                     `json:"channelLabel"`
+	Tags         []model.ChannelModelTag    `json:"tags"`
+	Description  string                     `json:"description"`
+	DisplayName  string                     `json:"displayName"`
+	SortOrder    int                        `json:"sortOrder"`
+	Icon         string                     `json:"icon"`
+	Capability   string                     `json:"capability"`
+	Protocol     model.ChannelInterfaceType `json:"protocol"`
+	// AudioKind 让背景音乐与配音共用 audio 能力但入口不同：music / speech，空值按 speech。
+	AudioKind        string                        `json:"audioKind,omitempty"`
 	TextWire         string                        `json:"textWire,omitempty"`
 	CapabilityConfig map[string]any                `json:"capabilityConfig,omitempty"`
 	DefaultOptions   map[string]any                `json:"defaultOptions,omitempty"`
@@ -284,6 +286,7 @@ func (s *Service) sanitizeChannelModel(cm *model.ChannelModel) (PublicChannelMod
 		Icon:             cm.Icon,
 		Capability:       cm.Capability,
 		Protocol:         cm.Protocol,
+		AudioKind:        normalizeAudioKindForResponse(cm.Capability, cm.AudioKind),
 		TextWire:         s.textModelWire(cm.Capability, cm.Protocol),
 		CapabilityConfig: capabilityConfig,
 		DefaultOptions:   defaultOptions,

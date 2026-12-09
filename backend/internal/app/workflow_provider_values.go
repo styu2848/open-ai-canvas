@@ -44,6 +44,11 @@ func workflowFieldsForMode(fields []WorkflowField, mode string) []WorkflowField 
 		}
 		inferred := workflowDynamicSourceForMode(field.FieldName, field.FieldType, mode)
 		if strings.TrimSpace(field.Source) == "" && !field.sourceConfigured && !field.BindPrompt {
+			if field.SourceAutomatic != nil && !*field.SourceAutomatic {
+				// 解析器标了「保留字面默认值」：字段名撞车（如名为 resolution 的 INT 输入）
+				// 不能按名字推断动态来源，否则画布的选择值会被塞进整数输入导致校验失败。
+				continue
+			}
 			field.Source = inferred
 			if inferred != "" {
 				field.SourceAutomatic = ptr(true)

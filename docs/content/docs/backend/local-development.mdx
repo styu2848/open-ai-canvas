@@ -78,6 +78,22 @@ bun run dev
 
 前端默认监听 `0.0.0.0:3000`，Vite 将 `/api` 和 OAuth 回调代理到 `127.0.0.1:8080`。如需修改代理目标，可设置 `VITE_API_PROXY_TARGET`。
 
+## Windows 宿主机补充
+
+Windows 上照搬上面的命令会在三个地方失败，根仓库根的 `start-canvas.bat` 已按下列方式处理；手工启动时也要满足同样条件：
+
+```bat
+start-canvas.bat              默认前端 3000，被占用时自动顺延
+start-canvas.bat 3100         指定前端端口
+start-canvas.bat --no-browser 启动后不自动打开浏览器
+```
+
+- **需要 C 编译器**：后端 SQLite 走 `gorm.io/driver/sqlite` + `mattn/go-sqlite3`，依赖 CGO；Windows 默认 `CGO_ENABLED=0`，所以要显式设为 1 并准备 gcc（MSYS2 ucrt64 或 MinGW-w64）。cgo 按程序名查找编译器，把 `CC` 指向绝对路径反而报 `cgo: C compiler "gcc" not found`，正确做法是把编译器目录加进 `PATH`。缺编译器时后端会打印 `Binary was compiled with 'CGO_ENABLED=0', go-sqlite3 requires cgo to work. This is a stub` 后退出。
+- **`CANVAS_BACKEND_DATA_DIR` 必须是相对路径**（相对后端进程工作目录，如 `../.local/project-workbench-debug`）：DSN 拼成 `<数据目录>/open_ai_canvas.db?...` 后由 go-sqlite3 按 URI 打开，绝对路径里的盘符会被当成 URI scheme，迁移阶段报 `unable to open database file: The system cannot find the file specified.`。`scripts/start-local.ps1` 传的是绝对数据目录，因此在 Windows 上会命中同一个错误。
+- **`GOCACHE` 与 `GOMODCACHE` 必须是绝对路径**：相对值分别报 `build cache is required, but could not be located: GOCACHE is not an absolute path` 和 `go: GOMODCACHE entry is relative; must be absolute path`，所以“手工启动”示例里的相对写法在 Windows 上要么换成绝对路径，要么省略这两个变量改用 Go 默认缓存。
+
+`start-canvas.bat` 会探测 Go、gcc 与 Bun，首次运行自动执行 `bun install --frozen-lockfile` 和 `go mod download`，为前后端各开一个日志窗口，再轮询 `http://127.0.0.1:<前端端口>/api/health/ready`，通过后打开浏览器。端口 `3000` 被其他项目占用时脚本自动顺延，并在窗口里打印真实端口。
+
 ## 时间线字幕转写（whisper.cpp）
 
 时间线“字幕转写”由**本地 whisper.cpp server** 执行：后端将片段音频预处理为 16k mono wav 后，POST 到 `CANVAS_WHISPER_BASE_URL/inference`（whisper server 原生接口，`response_format=verbose_json`）。未配置该地址时，转写任务会立即明确失败，提示“撰写失败未配置本地转写服务”。

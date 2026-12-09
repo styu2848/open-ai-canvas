@@ -28,8 +28,13 @@ func isRunningHubInterface(value string) bool {
 	return ok && pluginID == WorkflowPluginRunningHub
 }
 
+func isComfyUIInterface(value string) bool {
+	pluginID, ok := workflowPluginIDForInterface(strings.ToLower(strings.TrimSpace(value)))
+	return ok && pluginID == WorkflowPluginComfyUI
+}
+
 func isWorkflowProviderInterface(value string) bool {
-	return isRunningHubInterface(value)
+	return isRunningHubInterface(value) || isComfyUIInterface(value)
 }
 
 func validateWorkflowProviderConfig(mode string, config providerConfig) error {
@@ -52,23 +57,41 @@ func validateWorkflowProviderConfig(mode string, config providerConfig) error {
 		}
 		return nil
 	}
+	if isComfyUIInterface(config.InterfaceType) {
+		root := comfyServerRoot(config.BaseURL)
+		if root == "" {
+			return errors.New("ComfyUI 工作流缺少服务器地址")
+		}
+		if _, err := ValidateOutboundURL(root); err != nil {
+			return err
+		}
+		// 节点图是模型配置的一部分：自部署 ComfyUI 没有「按 workflowId 让后端去拉图」的接口，
+		// 缺图必须直接失败，而不是回退到客户端带来的任意 JSON。
+		if len(config.WorkflowJSON) == 0 {
+			return errors.New("ComfyUI 工作流缺少节点图，请管理员在模型详情里粘贴 ComfyUI API JSON")
+		}
+		return nil
+	}
 	return errors.New("未知工作流协议")
 }
 
 func workflowInterfaceSupportsMode(interfaceType string, mode string) bool {
 	switch mode {
 	case "image":
-		return interfaceType == string(model.ChannelInterfaceRunningHubImage)
+		return interfaceType == string(model.ChannelInterfaceRunningHubImage) || interfaceType == string(model.ChannelInterfaceComfyUIImage)
 	case "video":
-		return interfaceType == string(model.ChannelInterfaceRunningHubVideo)
+		return interfaceType == string(model.ChannelInterfaceRunningHubVideo) || interfaceType == string(model.ChannelInterfaceComfyUIVideo)
 	case "audio":
-		return interfaceType == string(model.ChannelInterfaceRunningHubAudio)
+		return interfaceType == string(model.ChannelInterfaceRunningHubAudio) || interfaceType == string(model.ChannelInterfaceComfyUIAudio)
 	default:
 		return false
 	}
 }
 
 func (s *Service) runWorkflowProviderTask(ctx context.Context, input canvasGenerationInput) (map[string]interface{}, error) {
+	if isComfyUIInterface(input.Config.InterfaceType) {
+		return s.runComfyUIWorkflow(ctx, input)
+	}
 	if isRunningHubInterface(input.Config.InterfaceType) {
 		return s.runRunningHubWorkflow(ctx, input)
 	}

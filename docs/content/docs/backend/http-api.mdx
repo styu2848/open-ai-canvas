@@ -606,7 +606,7 @@ CANVAS_BACKEND_DATA_DIR=/明确的数据目录 ./migrate-schema repair-canvas-re
 
 ### 用户模型目录
 
-`GET /model-catalog` 固定返回 `source=system`，查询当前分组允许的启用系统渠道下的渠道模型，目录数据在 `channels[].models[]`，`models` 固定为空数组。不受逻辑模型开关影响，不反查逻辑模型或供应线路。每项的 `modelKey` 是调用标识，`displayName` 是一级分组展示名（未设置时归入 `未分类`），`icon` 是模型图标键，`channelLabel` 是二级渠道展示名。后台渠道模型创建与更新请求使用相同的 `channelLabel` 字段；服务端去除首尾空白后限制为 80 字，空值或与上游模型 ID 相同的值表示不固化该名称，读取时回退到上游模型 ID（默认与上游 ID 保持一致，上游改名时自动跟随）。
+`GET /model-catalog` 固定返回 `source=system`，查询当前分组允许的启用系统渠道下的渠道模型，目录数据在 `channels[].models[]`，`models` 固定为空数组。音频模型目录项（`capability=audio`）同时带 `audioKind`（`music` / `speech`，缺时按 `speech` 处理）：「音乐」创作 tab 只列 `music`，配音与画音频继续按其余。自部署工作流协议（`comfyui-workflow-image/video/audio`）的渠道模型保存与读取接口（管理员渠道模型表单）接受与回显 `workflowJson`、`workflowFields`、`workflowOutputs`、`audioKind` 四字段，绑定存渠道模型上，执行时由服务端加载，客户端任务提交不能覆盖；公开目录只按当前分组过滤。音频模型目录项里 `capability=audio` 同时带 `audioKind`（`music` / `speech`，缺时按 `speech` 处理）：「音乐」创作 tab 只列 `music`，配音与画音频继续按其余。自部署工作流协议（`comfyui-workflow-image/video/audio`）的渠道模型保存时由服务端生成，客户端不提交；保存与读只管理员接口里显该字段，公开目录只按当前分组过滤。不受逻辑模型开关影响，不反查逻辑模型或供应线路。每项的 `modelKey` 是调用标识，`displayName` 是一级分组展示名（未设置时归入 `未分类`），`icon` 是模型图标键，`channelLabel` 是二级渠道展示名。后台渠道模型创建与更新请求使用相同的 `channelLabel` 字段；服务端去除首尾空白后限制为 80 字，空值或与上游模型 ID 相同的值表示不固化该名称，读取时回退到上游模型 ID（默认与上游 ID 保持一致，上游改名时自动跟随）。
 
 游客无会话 Cookie 时，`X-Canvas-Expected-User` 为空或为 `guest` 均可浏览默认用户分组的目录及参考价格；登录后按真实账号分组刷新。不公开上游地址、API Key、内部渠道名称和成本配置；默认分组未开放的渠道不会出现在游客目录中。携带无效会话或非 `guest` 的预期用户头时仍校验身份，不降级为游客。`POST /model-catalog/available`、报价与任务创建继续要求登录，目录可见不代表游客可以调用模型。
 

@@ -307,6 +307,12 @@ func (s *Service) ValidateTaskCapability(input map[string]any) error {
 		if err := validateWorkflowProviderPromptLength(taskInput); err != nil {
 			return err
 		}
+		if isComfyUIInterface(taskInput.Config.InterfaceType) {
+			// 自部署 ComfyUI 属于系统渠道：服务器地址与节点图都存在渠道模型里，
+			// admission 必须按 channelId + modelKey 解析后再校验，
+			// 不能要求（也不允许）客户端自带 baseUrl 或 workflowJson。
+			return s.validateComfyUIWorkflowAdmission(taskInput)
+		}
 		return validateWorkflowProviderConfig(taskInput.Mode, taskInput.Config)
 	}
 	// 普通音频模型沿用主线的能力校验路径；当前专用能力表只覆盖图片和视频。

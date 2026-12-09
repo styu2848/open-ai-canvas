@@ -194,6 +194,8 @@ export type PublicChannelModel = {
     sortOrder?: number;
     icon: string;
     capability: string;
+    /** 仅音频模型：创作入口区分。后端约定 music / speech，空值按 speech 处理。 */
+    audioKind?: "music" | "speech";
     protocol?: string;
     /** 文本模型协议按插件 create 路径识别出的请求格式；插件自定义接口时缺省。 */
     textWire?: string;

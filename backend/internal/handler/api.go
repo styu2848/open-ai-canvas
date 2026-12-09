@@ -47,6 +47,7 @@ func RegisterCanvasAPI(api *gin.RouterGroup, svc *service.Service) {
 	RegisterEcommerceRoutes(api, svc)
 	RegisterEcommerceAgentRoutes(api, svc)
 	RegisterRunningHubRoutes(api, svc)
+	RegisterComfyUIRoutes(api, svc)
 	RegisterSkillRoutes(api, svc)
 	RegisterAdminSkillRoutes(api, svc)
 	RegisterToolRoutes(api, svc)

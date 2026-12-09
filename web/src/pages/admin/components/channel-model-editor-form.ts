@@ -10,6 +10,8 @@ import { findProtocolWorkflow, resolveWorkflowVideoScreenSpec } from "@/lib/vide
 import { defaultPriceTier, legacyPriceTierToForm, normalizeUpstreamModelKey, priceTierToForm, skuSelectorFromForm, tokenRuleClockMinutes, type PriceTierFormValues, type TokenPriceRuleFormValues } from "./channel-model-price-tier-form";
 import { validImagePricingForm } from "@/lib/image-usage-pricing";
 import type { PriceCurrency } from "@/services/api/user-groups";
+import type { ComfyUIWorkflowBinding } from "@/services/api/comfyui";
+import { isComfyUIWorkflowProtocol } from "@/services/api/comfyui";
 import { priceSelectorIssues } from "./channel-model-templates";
 
 export type ChannelModelFormValues = {
@@ -30,26 +32,30 @@ export type ChannelModelFormValues = {
     referenceVideoBilling: boolean;
     enabled: boolean;
     capabilityConfig?: ModelCapabilityConfig;
+    /** ComfyUI 工作流绑定区（仅 comfyui-workflow-* 协议渲染）；字段名与后端保存合同一致。 */
+    comfyuiBinding?: ComfyUIWorkflowBinding | null;
 };
 
-export type EditorSection = "identity" | "capabilities" | "pricing";
+export type EditorSection = "identity" | "capabilities" | "pricing" | "workflow";
 
 export function opensModelParameters(model: Pick<ChannelModel, "capability" | "protocol"> | null) {
     return Boolean(model?.protocol && (model.capability === "image" || model.capability === "video"));
 }
 
 export function replaceChannelModelFormValues(form: Pick<FormInstance<ChannelModelFormValues>, "setFieldsValue" | "setFieldValue">, values: ChannelModelFormValues) {
-    const { capabilityConfig, ...fields } = values;
+    const { capabilityConfig, comfyuiBinding, ...fields } = values;
     form.setFieldsValue(fields);
     // 整体替换协议配置，避免 setFieldsValue 深合并后残留旧协议字段。
     form.setFieldValue("capabilityConfig", capabilityConfig);
+    // 换协议清空 ComfyUI 绑定，防止旧节点图跟着新协议一起保存。
+    form.setFieldValue("comfyuiBinding", comfyuiBinding);
 }
 
 export function editorSectionForField(name: (string | number)[]): EditorSection {
-    return name[0] === "priceTiers" ? "pricing" : name[0] === "capabilityConfig" ? "capabilities" : "identity";
+    return name[0] === "priceTiers" ? "pricing" : name[0] === "capabilityConfig" ? "capabilities" : name[0] === "comfyuiBinding" ? "workflow" : "identity";
 }
 
-export function initialChannelModelValues(item: ChannelModel | null, protocols: ModelProtocolDefinition[]): ChannelModelFormValues {
+export function initialChannelModelValues(item: (ChannelModel & ComfyUIWorkflowBinding) | null, protocols: ModelProtocolDefinition[]): ChannelModelFormValues {
     const capability = item?.capability || "text";
     const protocol = item ? item.protocol : protocols.find((p) => p.capability === capability && p.enabled !== false)?.value;
     const upstreamModel = item?.providerModelKey || item?.modelKey || "";
@@ -93,10 +99,22 @@ export function initialChannelModelValues(item: ChannelModel | null, protocols: 
         referenceVideoBilling: capability === "video" && item?.referenceVideoBilling === true,
         enabled: item?.enabled ?? true,
         capabilityConfig,
+        comfyuiBinding: initialComfyUIBinding(item, capability, protocol),
     };
 }
 
-export function duplicateChannelModelValues(item: ChannelModel, protocols: ModelProtocolDefinition[]): ChannelModelFormValues {
+/** 编辑已有模型时从列表接口回显的 workflow 四件套重建绑定值；文本域、警告、Save 节点列表等解析信息属于会话态，由组件本地维护。 */
+function initialComfyUIBinding(item: (ChannelModel & ComfyUIWorkflowBinding) | null, capability: ChannelModelFormValues["capability"], protocol?: string): ComfyUIWorkflowBinding | undefined {
+    if (!item || !isComfyUIWorkflowProtocol(protocol)) return undefined;
+    return {
+        workflowJson: item.workflowJson && typeof item.workflowJson === "object" ? { ...item.workflowJson } : undefined,
+        workflowFields: Array.isArray(item.workflowFields) ? item.workflowFields.map((field) => ({ ...field })) : undefined,
+        workflowOutputs: Array.isArray(item.workflowOutputs) ? item.workflowOutputs.map((output) => ({ ...output })) : undefined,
+        audioKind: capability === "audio" && (item.audioKind === "music" || item.audioKind === "speech") ? item.audioKind : undefined,
+    };
+}
+
+export function duplicateChannelModelValues(item: ChannelModel & ComfyUIWorkflowBinding, protocols: ModelProtocolDefinition[]): ChannelModelFormValues {
     const values = initialChannelModelValues(item, protocols);
     const sourceUpstream = normalizeUpstreamModelKey(item.providerModelKey || item.modelKey);
     return {
@@ -124,6 +142,8 @@ export function changeChannelModelCapability(values: ChannelModelFormValues, pro
             protocol,
             protocolRelease: values.protocol === protocol ? values.protocolRelease : protocols.find((p) => p.value === protocol)?.releases?.find((release) => release.current)?.sha256,
             capabilityConfig,
+            // 换能力后绑定需按新协议重新解析；沿用「换协议清空」语义，防止旧节点图跟着新能力保存。
+            comfyuiBinding: undefined,
             priceTiers: values.priceTiers.map((tier) => ({
                 ...tier,
                 operation: "*",
@@ -147,6 +167,8 @@ export function changeChannelModelProtocol(values: ChannelModelFormValues, proto
         protocol,
         protocolRelease: protocols.find((p) => p.value === protocol)?.releases?.find((release) => release.current)?.sha256,
         capabilityConfig: values.capabilityConfig || (values.capability === "audio" ? undefined : defaultModelCapabilityConfig(protocol, values.providerModelKey?.trim() || values.modelKey.trim())),
+        // 与换能力同理：协议一变，旧解析结果作废，绑定区回到空态等待重新粘贴解析。
+        comfyuiBinding: undefined,
     };
     const resolved = updateChannelModelUpstreamCapabilities(next, protocols);
     if (values.capability === "image" && resolved.capabilityConfig?.image?.parameters && !values.capabilityConfig?.image?.parameters) {

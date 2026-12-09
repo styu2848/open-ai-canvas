@@ -8,6 +8,7 @@ import { ModelIcon } from "@/components/model-picker";
 import { Select } from "@/components/ui/base/select";
 import { type ModelProtocolDefinition } from "@/lib/model-protocols";
 import { fetchPluginProviderCatalog } from "@/services/api/plugin-catalog";
+import { isComfyUIWorkflowProtocol } from "@/services/api/comfyui";
 import { listAdminAllChannelModels, setAdminChannelModelEnabled, type AdminChannelModelHealth, type AdminChannelModelListItem } from "@/services/api/wallet";
 import type { ModelChannel } from "@/stores/use-config-store";
 import { AdminBatchBar, AdminDataTable, AdminStatusBadge, AdminTableEmpty, PaginationBar } from "../components/admin-ui";
@@ -216,6 +217,37 @@ export function AllChannelModelsPanel({
             ),
         },
         { title: "能力", dataIndex: "capability", width: 72, render: (value: string) => capabilityOptions.find((option) => option.value === value)?.label || "待配置" },
+        {
+            title: "ComfyUI 工作流绑定",
+            key: "comfyui",
+            width: 200,
+            render: (_, item) => {
+                if (!isComfyUIWorkflowProtocol(String(item.protocol ?? ""))) {
+                    return <span className="text-foreground/35">-</span>;
+                }
+                const graph = item.workflowJson;
+                const nodeCount = graph && typeof graph === "object" && !Array.isArray(graph) ? Object.keys(graph).length : 0;
+                const fields = Array.isArray(item.workflowFields) ? item.workflowFields : [];
+                const outputs = Array.isArray(item.workflowOutputs) ? item.workflowOutputs.filter((output): boolean => typeof output === "object") : [];
+                const roleOf = (output: unknown) => (typeof output === "object" && typeof (output as { role?: string }).role === "string" ? String((output as { role?: string }).role) : "primary");
+                const nodeIdOf = (output: unknown) => (typeof output === "object" && typeof (output as { nodeId?: string }).nodeId === "string" ? String((output as { nodeId?: string }).nodeId) : "?");
+                const primary = outputs.find((output) => roleOf(output) === "primary");
+                const auxiliary = outputs.filter((output) => roleOf(output) !== "primary");
+                return (
+                    <div className="min-w-0">
+                        <div className="truncate text-xs text-foreground/60">
+                            节点 {nodeCount} · 字段绑定 {fields.length} · 产物 {outputs.length}
+                        </div>
+                        <div className="truncate text-2xs text-foreground/45">
+                            主产物 {primary ? nodeIdOf(primary) : "未设置"}
+                            {auxiliary.length ? ` · ${auxiliary.map((output) => `${roleOf(output)}→${nodeIdOf(output)}`).join("，")}` : ""}
+                        </div>
+                        {!nodeCount ? <div className="truncate text-2xs text-foreground/45">尚未粘贴工作流 JSON，打开“编辑参数”里粘完解析后保存</div> : null}
+                        {String(item.audioKind ?? "") === "music" ? <div className="truncate text-2xs text-foreground/50">用途标记：背景音乐（music）</div> : null}
+                    </div>
+                );
+            },
+        },
         { title: "稳定性（24h）", key: "health", width: 150, render: (_, item) => <ChannelModelHealthCell health={health.get(channelModelHealthKey(item.channelId, item.modelKey))} loading={healthLoading} /> },
         { title: "规格成本价 / 销售价 / 加价", width: 300, render: (_, item) => <ChannelModelCostSummary item={item} /> },
         {

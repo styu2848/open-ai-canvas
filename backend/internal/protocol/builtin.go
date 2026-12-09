@@ -77,11 +77,12 @@ func Builtins() *Registry {
 	if builtinRegistry != nil {
 		return builtinRegistry
 	}
-	registry, err := NewRegistry(
+	adapters := []Adapter{
 		openAIChatAdapter(), openAIResponsesAdapter(), claudeAdapter(),
 		openAIVideosAdapter(), newAPIChannel1Adapter(), newAPIVideosAdapter(), xAIVideosAdapter(), arkVideosAdapter(), jimengVideosAdapter(), geminiVeoAdapter(), novitaVideosAdapter(), miniMaxVideosAdapter(),
 		agnesAdapter(),
-	)
+	}
+	registry, err := NewRegistry(adapters...)
 	if err != nil {
 		panic(err)
 	}

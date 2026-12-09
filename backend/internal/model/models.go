@@ -87,6 +87,10 @@ const (
 	ChannelInterfaceRunningHubImage             ChannelInterfaceType = "runninghub-workflow-image"
 	ChannelInterfaceRunningHubVideo             ChannelInterfaceType = "runninghub-workflow-video"
 	ChannelInterfaceRunningHubAudio             ChannelInterfaceType = "runninghub-workflow-audio"
+	// 自部署 ComfyUI：一个渠道 = 一台 ComfyUI 服务器，一个渠道模型 = 一个工作流绑定。
+	ChannelInterfaceComfyUIImage ChannelInterfaceType = "comfyui-workflow-image"
+	ChannelInterfaceComfyUIVideo ChannelInterfaceType = "comfyui-workflow-video"
+	ChannelInterfaceComfyUIAudio ChannelInterfaceType = "comfyui-workflow-audio"
 
 	ApiCallStatusSucceeded ApiCallStatus = "succeeded"
 	ApiCallStatusFailed    ApiCallStatus = "failed"

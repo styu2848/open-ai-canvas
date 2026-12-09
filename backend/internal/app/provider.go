@@ -104,9 +104,11 @@ type providerConfig struct {
 	WebappID              string                  `json:"webappId"`
 	WorkflowJSON          map[string]interface{}  `json:"workflowJson"`
 	WorkflowFields        []WorkflowField         `json:"workflowFields"`
-	RunningHubUseWallet   bool                    `json:"runningHubUseWallet"`
-	RunningHubWalletKey   string                  `json:"runningHubWalletApiKey"`
-	RunningHubUploadKey   string                  `json:"runningHubUploadApiKey"`
+	// WorkflowOutputs 声明工作流的产物节点与语义（主产物 / 尾帧等辅助产物）。
+	WorkflowOutputs     []WorkflowOutput `json:"workflowOutputs"`
+	RunningHubUseWallet bool             `json:"runningHubUseWallet"`
+	RunningHubWalletKey string           `json:"runningHubWalletApiKey"`
+	RunningHubUploadKey string           `json:"runningHubUploadApiKey"`
 }
 
 const providerHTTPTimeout = 5 * time.Minute
@@ -215,7 +217,15 @@ func (s *Service) processCanvasGenerationTask(ctx context.Context, userID string
 		}
 		// 工作流参数由工作流字段定义校验，普通模型能力配置不能覆盖它们。
 		if resumedProviderRequestID(ctx) == "" {
-			if err := s.hydrateGenerationMedia(userID, &input, providerMediaHydrationPolicy{}); err != nil {
+			mediaPolicy := providerMediaHydrationPolicy{}
+			if isComfyUIInterface(input.Config.InterfaceType) {
+				// ComfyUI 的参考素材必须先以字节形式上传到 /upload/image，
+				// 因此本地对象存储的资源要在执行前展开成 data URL，不能只带 storageKey。
+				mediaPolicy.forceBase64 = true
+				mediaPolicy.requireURL = false
+				mediaPolicy.preferURL = false
+			}
+			if err := s.hydrateGenerationMedia(userID, &input, mediaPolicy); err != nil {
 				return nil, err
 			}
 		}
@@ -476,7 +486,66 @@ func (s *Service) resolveProviderConfig(config providerConfig, task *model.Task)
 	config.ChannelModelKey = modelKey
 	config.ProviderModelKey = providerModelKey
 	config.Model = firstNonEmpty(providerModelKey, channelModel.ProviderModelKey, modelKey)
+	if isComfyUIInterface(string(channelModel.Protocol)) {
+		// 自部署 ComfyUI 的节点图、字段绑定与产物节点属于渠道模型配置，必须以库里的值为准：
+		// 客户端提交的 workflowJson 一律忽略，否则调用方可以往自有 ComfyUI 服务器注入任意节点图。
+		graph, err := decodeChannelModelWorkflow(channelModel.WorkflowJSON)
+		if err != nil {
+			return providerConfig{}, err
+		}
+		config.WorkflowJSON = graph
+		fields, err := decodeChannelModelWorkflowFields(channelModel.WorkflowFieldsJSON)
+		if err != nil {
+			return providerConfig{}, err
+		}
+		config.WorkflowFields = fields
+		outputs, err := decodeChannelModelWorkflowOutputs(channelModel.WorkflowOutputsJSON)
+		if err != nil {
+			return providerConfig{}, err
+		}
+		config.WorkflowOutputs = outputs
+		config.WorkflowID = channelModel.ProviderModelKey
+	}
 	return config, nil
+}
+
+func decodeChannelModelWorkflow(raw string) (map[string]interface{}, error) {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return nil, errors.New("ComfyUI 模型缺少工作流节点图，请管理员在模型详情里粘贴 ComfyUI API JSON")
+	}
+	var graph map[string]interface{}
+	if err := json.Unmarshal([]byte(value), &graph); err != nil {
+		return nil, errors.New("ComfyUI 工作流节点图不是有效的 API 格式 JSON，请重新粘贴")
+	}
+	if len(graph) == 0 {
+		return nil, errors.New("ComfyUI 工作流节点图为空，请重新粘贴")
+	}
+	return graph, nil
+}
+
+func decodeChannelModelWorkflowFields(raw string) ([]WorkflowField, error) {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return nil, nil
+	}
+	var fields []WorkflowField
+	if err := json.Unmarshal([]byte(value), &fields); err != nil {
+		return nil, errors.New("ComfyUI 工作流字段绑定格式无效，请重新保存该模型")
+	}
+	return fields, nil
+}
+
+func decodeChannelModelWorkflowOutputs(raw string) ([]WorkflowOutput, error) {
+	value := strings.TrimSpace(raw)
+	if value == "" {
+		return nil, nil
+	}
+	var outputs []WorkflowOutput
+	if err := json.Unmarshal([]byte(value), &outputs); err != nil {
+		return nil, errors.New("ComfyUI 工作流产物节点配置格式无效，请重新保存该模型")
+	}
+	return outputs, nil
 }
 
 // channelAPIFormatForProtocol 以模型协议而不是客户端缓存决定鉴权和请求封装格式。

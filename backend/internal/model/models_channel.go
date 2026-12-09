@@ -1,6 +1,7 @@
 package model
 
 import (
+	"encoding/json"
 	"time"
 
 	"gorm.io/gorm"
@@ -70,6 +71,19 @@ type ChannelModel struct {
 	CapabilityConfigJSON string         `json:"-" gorm:"type:text"`
 	CapabilityVersion    int64          `json:"capabilityVersion"`
 	CapabilityConfig     map[string]any `json:"capabilityConfig,omitempty" gorm:"-"`
+	// WorkflowJSON / WorkflowFieldsJSON / WorkflowOutputsJSON 保存自部署工作流（ComfyUI）的
+	// 节点图、字段绑定与输出选择。系统渠道模型必须能在后端复原请求，
+	// 不能依赖浏览器里的个人配置（RunningHub 那条路径是个人配置随任务上传）。
+	WorkflowJSON        string `json:"-" gorm:"type:text"`
+	WorkflowFieldsJSON  string `json:"-" gorm:"type:text"`
+	WorkflowOutputsJSON string `json:"-" gorm:"type:text"`
+	// 读取路径把上面三列原样解析后回给管理端编辑器（与 CapabilityConfig 同一套做法）。
+	WorkflowJSONParsed    json.RawMessage `json:"workflowJson,omitempty" gorm:"-"`
+	WorkflowFieldsParsed  json.RawMessage `json:"workflowFields,omitempty" gorm:"-"`
+	WorkflowOutputsParsed json.RawMessage `json:"workflowOutputs,omitempty" gorm:"-"`
+	// AudioKind 在同一条 audio 能力下区分两种用户入口：music（背景音乐）与 speech（配音/TTS）。
+	// 空值按 speech 处理，既有音频模型行为不变。
+	AudioKind string `json:"audioKind,omitempty" gorm:"size:16;not null;default:''"`
 	// CatalogModelKey 记录来自服务商目录的推荐模型 key，便于排查来源。
 	CatalogModelKey string `json:"catalogModelKey" gorm:"size:120;not null;default:''"`
 	// ReferenceVideoBilling 仅对视频模型生效：开启后挂参考视频的请求按价格档的“带参考视频”价格计费，

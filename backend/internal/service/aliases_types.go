@@ -159,6 +159,8 @@ type (
 	CharacterRepresentationInput           = app.CharacterRepresentationInput
 	CharacterRepresentationSummary         = app.CharacterRepresentationSummary
 	CharacterVoiceSummary                  = app.CharacterVoiceSummary
+	ComfyUIProbeRequest                    = app.ComfyUIProbeRequest
+	ComfyUIWorkflowParseRequest            = app.ComfyUIWorkflowParseRequest
 	CompiledPrompt                         = app.CompiledPrompt
 	ConfirmProjectAssetCandidateRequest    = app.ConfirmProjectAssetCandidateRequest
 	CreateAdminUserRequest                 = app.CreateAdminUserRequest
@@ -424,6 +426,7 @@ type (
 	WalletSummary                          = app.WalletSummary
 	WalletHistorySummary                   = app.WalletHistorySummary
 	WorkflowField                          = app.WorkflowField
+	WorkflowOutput                         = app.WorkflowOutput
 )
 
 func CloudAgentCapabilitySetInfo() CloudAgentCapabilitySet {

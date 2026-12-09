@@ -394,7 +394,16 @@ export function listAdminChannelModels(channelId: string) {
     return http.get<{ models: ChannelModel[] }>(`/admin/channels/${encodeURIComponent(channelId)}/models`);
 }
 
-export type AdminChannelModelListItem = ChannelModel & { channelName: string; channelEnabled: boolean };
+/** 渠道模型列表行：ComfyUI 工作流协议里把节点图、字段绑定与产物节点回显（后端两列表接口都 attach），
+ * 类型上只声明时做管理端行展示与编辑器初始化，不参与用户端目录。 */
+export type AdminChannelModelListItem = ChannelModel & {
+    channelName: string;
+    channelEnabled: boolean;
+    workflowJson?: Record<string, unknown>;
+    workflowFields?: unknown[];
+    workflowOutputs?: unknown[];
+    audioKind?: "music" | "speech";
+};
 
 /** 全部系统渠道（含停用渠道）的模型，供跨渠道按模型名称筛选。 */
 export function listAdminAllChannelModels() {

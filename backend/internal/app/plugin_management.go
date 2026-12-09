@@ -67,6 +67,12 @@ var officialApplicationPolicies = map[string]PluginManagementView{
 		Origin: PluginOriginOfficial, Kind: PluginKindApplication,
 		ActivationScope: PluginScopeUser, ConfigurationScope: PluginConfigurationUser,
 	},
+	// 自部署 ComfyUI 的服务器地址与工作流绑定属于系统配置，由管理员统一管理；
+	// 开通后所有分组的用户都能在模型目录里看到对应模型，无需个人再配一遍。
+	WorkflowPluginComfyUI: {
+		Origin: PluginOriginOfficial, Kind: PluginKindApplication,
+		ActivationScope: PluginScopeSystem, ConfigurationScope: PluginConfigurationSystem,
+	},
 	PluginEagleAssetConnector: {
 		Origin: PluginOriginOfficial, Kind: PluginKindApplication,
 		ActivationScope: PluginScopeUser, ConfigurationScope: PluginConfigurationUser,

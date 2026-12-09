@@ -9,6 +9,7 @@ var (
 	AppearanceAssetMaxBytes                    = app.AppearanceAssetMaxBytes
 	ApplyDefaultOutboundHeaders                = app.ApplyDefaultOutboundHeaders
 	ApplyOutboundHeaders                       = app.ApplyOutboundHeaders
+	AttachChannelModelWorkflowBindings         = app.AttachChannelModelWorkflowBindings
 	BadAuthRequest                             = app.BadAuthRequest
 	CapabilitySpecFromModelCapabilityConfig    = app.CapabilitySpecFromModelCapabilityConfig
 	ChannelAPIURL                              = app.ChannelAPIURL

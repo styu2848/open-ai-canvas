@@ -34,10 +34,18 @@ type ChannelModelRequest struct {
 	CacheWriteTokenPriceMicrocredits int64                   `json:"cacheWriteTokenPriceMicrocredits"`
 	PriceConfigured                  bool                    `json:"priceConfigured"`
 	// PriceCurrency 为空指针表示保留已有计价货币（新建时为积分）；取值 credits / USD / CNY。
-	PriceCurrency    *string                        `json:"priceCurrency"`
-	Enabled          *bool                          `json:"enabled"`
-	CapabilityConfig *ModelCapabilityConfig         `json:"capabilityConfig"`
-	PriceTiers       []ChannelModelPriceTierRequest `json:"priceTiers"`
+	PriceCurrency    *string                `json:"priceCurrency"`
+	Enabled          *bool                  `json:"enabled"`
+	CapabilityConfig *ModelCapabilityConfig `json:"capabilityConfig"`
+	// 自部署工作流协议（ComfyUI）的绑定三件套：API 格式节点图、节点字段绑定、产物节点声明。
+	// 只有工作流类协议会持久化；切换协议时清空，避免旧绑定继续被下发。
+	WorkflowJSON    map[string]interface{} `json:"workflowJson,omitempty"`
+	WorkflowFields  []WorkflowField        `json:"workflowFields,omitempty"`
+	WorkflowOutputs []WorkflowOutput       `json:"workflowOutputs,omitempty"`
+	// AudioKind 在同一条 audio 能力下区分用途：music（背景音乐）/ speech（配音、TTS）。
+	// 创作页与短剧按它过滤模型，不需要为音乐新增一个 capability。
+	AudioKind  string                         `json:"audioKind,omitempty"`
+	PriceTiers []ChannelModelPriceTierRequest `json:"priceTiers"`
 	// ReferenceVideoBilling 为空指针表示保留已有设置（新建时关闭）；仅视频模型可开启。
 	ReferenceVideoBilling *bool `json:"referenceVideoBilling"`
 }
@@ -126,6 +134,7 @@ func (s *Service) AdminChannelModels(actor *model.User, channelID string) ([]mod
 			return nil, err
 		}
 	}
+	AttachChannelModelWorkflowBindings(items)
 	return items, nil
 }
 
@@ -199,6 +208,11 @@ func (s *Service) SaveAdminChannelModel(actor *model.User, channelID string, id 
 		return nil, BadAuthRequest("模型已被修改或缺少编辑版本，请刷新后重新编辑；本次未保存任何修改")
 	}
 	if capability == "text" || capability == "image" || capability == "video" {
+		if isComfyUIInterface(string(protocol)) && req.CapabilityConfig == nil {
+			// 自部署工作流的能力参数从节点图推断，管理员只粘 JSON 也能保存；
+			// 需要更细的档位（比例、时长、单价规格）时在模型能力里改。
+			req.CapabilityConfig = ComfyUIModelCapabilityDefault(string(protocol), capability, providerModelKey, req.WorkflowJSON)
+		}
 		validated, validateErr := NormalizeModelCapabilityConfigForModel(capability, string(protocol), providerModelKey, req.CapabilityConfig, release.Registry)
 		if validateErr != nil {
 			return nil, validateErr
@@ -248,6 +262,9 @@ func (s *Service) SaveAdminChannelModel(actor *model.User, channelID string, id 
 	item.Icon = strings.TrimSpace(req.Icon)
 	item.Capability = capability
 	item.Protocol = protocol
+	if err := applyChannelModelWorkflowBinding(item, capability, req, id != ""); err != nil {
+		return nil, err
+	}
 	if priceCurrency != "" {
 		item.PriceCurrency = priceCurrency
 	} else if item.PriceCurrency == "" {
