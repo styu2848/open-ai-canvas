@@ -5,6 +5,17 @@ description: 当前项目已实现功能的手工验证清单与未确认边界
 
 # 待测试
 
+## ComfyUI 管理端展示与执行修复（待用户确认）
+
+- 音乐创作 tab：风格描述文本框加高（3 行、可拖拽）并在参数区新增「配置」按钮，点击弹出「音乐配置」窗口（时长 + 大尺寸风格描述，双向绑定同一状态）；结果卡片标题与完成文案按音乐模式显示「音乐生成 / 你的音乐已创建」（此前音乐结果会误显示「视频生成 / 你的图像已创建」）；生成中卡片图标与规格行同步支持音乐模式；导出 Markdown 的模式标签补音乐分支。headless Chrome 实测：音乐 tab 渲染、配置弹窗打开正常；typecheck/lint/prettier 通过。真实出曲文案需登录后跑一次音乐生成确认。
+- 跨渠道模型列表新增「ComfyUI 工作流绑定」摘要列（节点数/字段绑定数/产物数计数、主产物与辅助产物节点、music 用途标记；非 ComfyUI 行显示短横线）；模型编辑弹窗「能力与参数」页对 comfyui-workflow-* 协议常驻展示绑定区（JSON 粘贴/解析/探测、节点拓扑与字段映射、产物节点、音频用途）。
+- 执行侧修复：管理端解析生成的 internal 默认字段（enabled:false 的字面值，如 unet_name/megapixels/switch/resolution）不再被当作断链从节点图删除（断链只对 LINK 值生效）；没有对应参考素材的素材槽改为摘掉节点并断开入边（不再把别人机器上的占位文件名提交给 ComfyUI）；名为 resolution 的整数输入不再按字段名推断动态来源（画布选的比例字符串会被写进整数输入）。
+- 已验证：真实联调——生图（解析生成的 29 字段绑定、2 张参考图、第三个槽位留空走摘除路径）任务成功出图入库；新增回归用例（字面默认保留+孤槽摘除、来源推断门槛）与既有注入/下载/校验/RunningHub 轮询用例全绿；gofmt 干净、构建通过；web typecheck/lint/prettier 通过。
+- 管理端绑定区刷新/回显修复：`comfyuiBinding` 只通过 `setFieldValue` 写入、没有注册 Form.Item，antd `useWatch` 默认只读已注册字段，导致「解析成功后拓扑不刷新」「重新进入编辑参数不回显」。改用 `Form.useWatch("comfyuiBinding", { form, preserve: true })`，提交时以 `form.getFieldValue("comfyuiBinding")` 为基准避免旧值冲掉刚解析的字段/产物。headless Chrome 真实浏览器回归：打开编辑参数即回显 14 节点；把文本框改成 13 节点图后点「解析」，拓扑立即变为 13 节点；关闭后重新进入，JSON 与 14 节点拓扑均回显（ALL PASS）。
+- 模型编辑弹窗放大（宽 1120→1360，高 min(880px)→min(1040px, 100dvh-32px)）；字段映射来源下拉新增「首帧图片（第一张参考图）」（`firstFrame`，执行端取第一张参考图注入引导节点）。生视频机模型（minimax-h3-r2v）首帧引导 LoadImage 节点已配置为 `firstFrame` 来源并经管理端 API 保存；真实联调：1 张参考图（首帧）+ 六段式 prompt 出片成功（mp4 落库、尾帧辅助产物正常、空参考槽走摘除路径）。
+- 创作页新增「音频」tab（与视频/图片/文本/音乐同类型）：参数区含单/多模式切换、项目名称、角色名（单模式必填）、音色描述、已存在音色、性别（auto/male/female）、保存音色开关；主输入框为配音文本（多模式用「角色名: 台词」逐行）。提交走既有 canvas_audio 任务链路，参数经 `metadata:{script_title, speaker_custom, switch, instruct, speaker, sex, save_voice}` 透传，由工作流绑定按 `metadata:` 前缀取值（空值不发送、节点保留工作流默认）。模型下拉按 audioKind 分流：音乐 tab 只列 music，音频 tab 只列 speech；config store 新增 `ttsModel` 独立选择键。TTS 模型（ComfyUI 音频机TTS）8 个绑定字段已按使用说明配置并经管理端 API 保存。真实联调：单模式设计音色（switch=false + 角色名 + 音色描述 + save_voice=true）出音成功；多模式对话（switch=true，台词引用已保存角色）出音成功。headless Chrome 登录态验证：音频 tab 渲染、模型下拉只列 TTS 且自动选中（ALL PASS）。六语言 i18n 键补齐（顺带修正 ja/ko 此前乱码的音乐文案与 fr/de 的英文残留）。
+- 未覆盖：全量 `go test ./internal/app` 在本机存在与本次改动无关的存量失败（沙箱对临时目录 SQLite 的 `Access is denied`）。
+
 ## 页面首次加载与后台预取
 
 - 冷缓存下让页面的 JS 或 CSS 持续传输超过 12 秒，核对加载界面持续显示，文件完成后自动打开。入口超过 20 秒时提示仍在加载。
