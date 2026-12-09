@@ -18,6 +18,8 @@ import { PriceTierFields } from "./channel-model-price-tier-fields";
 import { TokenPriceRulesSection } from "./channel-model-token-rules";
 import { ChannelModelTagsEditor } from "./channel-model-tags-editor";
 import { CapabilityTemplatePanel, PricingTemplatePanel } from "./channel-model-template-panels";
+import { ComfyUIWorkflowBindingFields } from "./comfyui-workflow-binding-fields";
+import { isComfyUIWorkflowProtocol } from "@/services/api/comfyui";
 import { priceSelectorIssues } from "./channel-model-templates";
 import {
     changeChannelModelCapability,
@@ -207,6 +209,8 @@ export function ChannelModelEditor({
         busyRef.current = true;
         setSaving(true);
         try {
+            // ComfyUI 绑定四件套按后端 ChannelModelRequest 的字段名并入保存体；非工作流协议不带（后端也会清空旧绑定）。
+            const binding = isComfyUIWorkflowProtocol(values.protocol) ? (values.comfyuiBinding ?? {}) : undefined;
             const payload = {
                 ...editVersion,
                 modelKey: values.modelKey.trim(),
@@ -225,6 +229,14 @@ export function ChannelModelEditor({
                 referenceVideoBilling: values.capability === "video" && values.referenceVideoBilling === true,
                 enabled: values.enabled !== false,
                 capabilityConfig,
+                ...(binding
+                    ? {
+                          workflowJson: binding.workflowJson ?? undefined,
+                          workflowFields: binding.workflowFields ?? undefined,
+                          workflowOutputs: binding.workflowOutputs ?? undefined,
+                          audioKind: values.capability === "audio" ? (binding.audioKind ?? undefined) : undefined,
+                      }
+                    : {}),
             };
             if (editing) await updateAdminChannelModel(channel.id, editing.id, payload);
             else await createAdminChannelModel(channel.id, payload);
@@ -281,7 +293,7 @@ export function ChannelModelEditor({
                     </p>
                 </div>
             }
-            width={1120}
+            width={1360}
             centered
             rootClassName="admin-modal-root admin-model-editor-modal"
             mask={{ closable: false }}
@@ -487,6 +499,18 @@ export function ChannelModelEditor({
                             children: (
                                 <div className="admin-model-editor-tab-content">
                                     {configurationChanged && <Alert type="warning" showIcon title="能力或协议已变更" description="引用与参数已恢复为新协议默认值，旧规格条件已在切换能力时清除。价格与计费方式保留，请在保存前核对。" />}
+                                    {isComfyUIWorkflowProtocol(modelProtocol) && (
+                                        <ComfyUIWorkflowBindingFields
+                                            form={form}
+                                            protocol={modelProtocol}
+                                            capability={modelCapability}
+                                            channelId={channel.id}
+                                            disabled={busy}
+                                            onDirty={() => {
+                                                dirtyRef.current = true;
+                                            }}
+                                        />
+                                    )}
                                     <CapabilitySections
                                         key={modelCapability}
                                         capability={modelCapability}

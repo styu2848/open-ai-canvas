@@ -16,6 +16,7 @@ const sourceOptions = [
     { label: "任务提示词", value: "prompt" },
     { label: "系统提示词", value: "systemPrompt" },
     { label: "参考图片", value: "referenceImage" },
+    { label: "首帧图片（第一张参考图）", value: "firstFrame" },
     { label: "参考视频", value: "referenceVideo" },
     { label: "参考音频", value: "referenceAudio" },
     { label: "蒙版", value: "mask" },

@@ -9048,7 +9048,7 @@
 /* Model editor: one fixed-height dialog, one scrolling panel, persistent actions. */
 .admin-model-editor-modal .ant-modal-container {
     display: flex;
-    height: min(880px, calc(100dvh - 48px));
+    height: min(1040px, calc(100dvh - 32px));
     flex-direction: column;
 }
 
