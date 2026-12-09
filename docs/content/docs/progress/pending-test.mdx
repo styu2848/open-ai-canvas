@@ -5,6 +5,14 @@ description: 当前项目已实现功能的手工验证清单与未确认边界
 
 # 待测试
 
+## 合并新版本 v1.9.1 源码（待用户确认）
+
+- 合并上游约 150 个提交（短剧批产、发现广场、移动端触摸、协议插件、Aurora 视觉统一等）回当前工程；11 个冲突文件逐一手解：保留我们的音乐/音频 tab、ComfyUI 绑定列与编辑弹窗、firstFrame 来源；采纳上游的 image 部分失败去重合并、新 CSS 设计块与迁移 110–121，ComfyUI 绑定迁移重编号为 122（`CurrentSchemaVersion=122`）。
+- web 新增依赖 onnxruntime-web、demucs-web（画布音频 stem worker）需 `bun install`；已装并 typecheck 通过。
+- dev DB 删除 version≥110 的旧迁移记录后由新代码重跑 110–122；本沙箱中合并树后端首写 SQLite 偶发 CANTOPEN 使启动失败——内置技能初始化/文件包同步改为告警继续（启动韧性），后端现已 listening。
+- 已验证：`go build ./...`、`go test ./internal/database` 与 `internal/app -run "ComfyUI|Workflow"` 全绿；web typecheck/lint/prettier 全绿；headless Chrome 登录态回归：音频 tab 渲染 + 模型下拉只列 TTS 且自动选中（ALL PASS）、管理端模型编辑弹窗回显/解析/重进回显（ALL PASS，外壳显示 v1.9.2）。
+- 未覆盖：全量 `go test ./internal/app` 存量沙箱失败；推送前 `bun scripts/verify-before-push.mjs` 尚未跑（本轮未推送）。
+
 ## ComfyUI 管理端展示与执行修复（待用户确认）
 
 - 音乐创作 tab：风格描述文本框加高（3 行、可拖拽）并在参数区新增「配置」按钮，点击弹出「音乐配置」窗口（时长 + 大尺寸风格描述，双向绑定同一状态）；结果卡片标题与完成文案按音乐模式显示「音乐生成 / 你的音乐已创建」（此前音乐结果会误显示「视频生成 / 你的图像已创建」）；生成中卡片图标与规格行同步支持音乐模式；导出 Markdown 的模式标签补音乐分支。headless Chrome 实测：音乐 tab 渲染、配置弹窗打开正常；typecheck/lint/prettier 通过。真实出曲文案需登录后跑一次音乐生成确认。
