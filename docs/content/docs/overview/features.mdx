@@ -910,24 +910,6 @@ SEO 标题、描述、可选关键词会投影到浏览器 metadata、Open Graph
 - `web/scripts/import-inspirations.mjs`：外部来源同步、缩略图生成与目录落盘。
 - `backend/internal/inspirations/`：灵感上新的上游解析、定时同步、公开接口与后台状态；后台开关在 `web/src/pages/admin/components/inspiration-feed-row.tsx`。
 
-## 自部署 ComfyUI 工作流服务
-
-管理员在「模型与渠道」把 ComfyUI 服务器配置成系统模型服务：一个渠道对应一台 ComfyUI 服务器（Base URL，例如 `http://127.0.0.1:8188`，私有主机时精确项在 `CANVAS_ALLOWED_PRIVATE_UPSTREAM_HOSTS` 中），一个渠道模型对应一份 ComfyUI **API 格式**节点图（`{节点id:{class_type,inputs}}`）+ 字段绑定 + 产物节点声明。协议为 `comfyui-workflow-image`、`comfyui-workflow-video`、`comfyui-workflow-audio`，由「插件中心 · ComfyUI 工作流」开通（系统范围，管理员统一管理），并作为普通模型：价格档、分组可见、启停与历史回放照常。
-
-用户侧无需新配置：创作首页图片/视频下拉、画布节点、短剧制作「默认图片模型 / 剧情段视频模型」等模型选择位，都是按 capability 过滤的同一个目录，ComfyUI 模型出现照常。音乐模型用同 audio 能力与 `audio_kind=music` 标记，只「音乐」创作 tab 把它列出；配音模型为 `audio_kind=speech`。
-
-字段绑定与 RunningHub 共用同一结构（`{nodeId, fieldName, source|fieldValue, options, imageOrder, enabled, role}`）：参考图先上传到 `/upload/image`，按节点 id 与字段名把画参数注入；`enabled=false` 断链（从消费节点 inputs 摘键，对应 ComfyUI 的 `节点id.inputs.字段` 断开）；额外来源 `hasReferenceImages/noReferenceImages`（ComfySwitchNode 的 Edit/T2I 开关）、`firstFrame`（取第一张参考图作视频引导首帧）、`metadata:<key>`（工作流专属参数：lyrics/caption/seconds、speaker/instruct 等，用户端或技能把参数在任务里 `metadata` 带上）。产物按声明 `workflowOutputs` 节点选择下载（视频也落在 `images[]` 数组里，按 `metadata.kind` 判定），`role` 非 primary 的产物（例如 H3 工作流的尾帧节点）随任务结果里的 `workflowAuxiliary` 记录，短剧下一段首帧连续性消费时沿用。
-
-执行走宿主工作流 Provider（`backend/internal/app/comfyui_provider.go`）：上传 → `POST /prompt` → `GET /history/{prompt_id}` 轮沿用视频任务的租与暂态重试 → `GET /view` 回取字节 → 资源落库、计费、SSE 照常。节点图、字段绑定与产物声明保存渠道模型上（schema 110 三列），客户端提交的 `workflowJson` 一律忽略。
-
-### 相关实现
-
-- `backend/internal/app/comfyui_provider.go`、`comfyui_management.go`、`workflow_provider*.go`：执行、解析与管理端支撑。
-- `backend/internal/app/workflow_plugins.go`：ComfyUI 插件清单（协议 + 工作流能力登记）。
-- `web/src/pages/admin/components/comfyui-workflow-binding-fields.tsx`：渠道模型编辑器工作流绑定区（粘贴 JSON、解析、字段映射、产物节点、服务器探测）。
-- `web/src/pages/create/creation-workspace.tsx`（music tab 与参数区）、`web/src/pages/create/creation-workspace-messages.tsx`（audio 结果播放）。
-- 设计与边界记录：`docs/plans/comfyui-workflow-services.md`。
-
 ## 画布外观预设
 
 电商创作入口 `/ecommerce` 按「准备素材 → 选视觉方向 → 确认方案 → 生成图片 → 导出交付」五步走完一轮，完成后可导出、拼长图、做成商品视频或继续下一组。后台“电商 Agent”提供上线检查、两个阶段模型（商品识别与视觉方向、整套策划）、KB01–KB19、按商品图任务选用的 GitHub 内置技能和中英文分类字典。知识数据升级时自动初始化。见 [电商 Agent 与知识库](../backend/ecommerce-agent)。

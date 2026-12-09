@@ -19,7 +19,7 @@
 | 前端已有 ComfyUI 拓扑编辑/测试组件可复用 | [workflow-graph-editor.tsx](../web/src/components/workflow-graph-editor.tsx)、[model-capabilities-workflow.ts](../web/src/lib/model-capabilities-workflow.ts)、[workflow-test-workbench.tsx](../web/src/components/workflow-test-workbench.tsx)、[runninghub-settings-pane.tsx](../web/src/pages/settings/runninghub-settings-pane.tsx) |
 | 出站安全：私网/本机默认拒绝，需按主机精确放行 | [outbound.go:54](../backend/internal/outbound/outbound.go) `ValidateOutboundURL` / `AllowedPrivateUpstreamHost` |
 
-真机核对（`http://192.15.38.180:8188`、`http://192.15.38.34:8188`、`http://192.15.38.34:8189`，ComfyUI 0.45.0）：
+真机核对（图片机 / 视频机 / 音频机三台 ComfyUI 0.45.0）：
 
 - 提交体就是 API 格式节点图（`{"13": {"inputs": {...}, "class_type": "ResolutionSelector"}}`，分组节点 id 带冒号如 `459:474`）。
 - 结果在 `/history/{prompt_id}` → `outputs[节点id]`，**视频也放在 `images[]`**，靠 `metadata.kind`（`image` / `video`，含 width/height/duration/fps/frame_count）区分；文件位置是 `filename` + `subfolder`（如 `video/MiniMax_H3_00620_.mp4`、`image/MiniMax_H3_00604.png`），下载走 `/view?filename=&subfolder=&type=output`。
@@ -71,17 +71,9 @@
 - TTS（Qwen3-TTS）走 `audioKind=speech`，参数面板给 台词/角色名/音色描述/性别/保存音色/项目名。
 - 统一字段通过 `providerOptions` 命名空间传给绑定（`{"role":"lyrics"}` 之类），避免为每个工作流写死代码。
 
-## 3. 四类工作流的绑定样例（对照你给的说明）
+## 3. 绑定合同
 
-| 能力 | 工作流 | 统一字段 → 节点 |
-| --- | --- | --- |
-| 图片（无参考：角色图/场景图） | `image_qwen_image_2_1_image_edit` | `13.aspect_ratio` + `13.megapixels` + **`13.custom_size=true`**；`459:474.prompt/negative_prompt`；`459:468.switch=true`（走 T2I）；输出 node `461` |
-| 图片（有参考：分镜首帧/宣传图 Edit） | 同上 | `459:468.switch=false`；`470/479/480`(image1..3) 绑 `reference_image` 且 `imageOrder=1..3`；prompt 内用 `<image1>` 引用 |
-| 视频（H3 R2V） | `video_minimax_h3_r2v_v2` | `138.value`←prompt；`132.value`←duration；`115.aspect_ratio/megapixels`；`158.image`←`first_frame`；`137/139/142/145/146/147/151/152/157`←`ref_image_0..8`（未用槽位断链）；输出 node `92`(video) + `161`(tail_frame) |
-| 背景音乐 | `audio_minimax_music_3` | `37:13.caption`←风格描述；`37:15.seconds`←时长；`37:38.seed`；输出 node `35`；歌词节点按工作流实际 id 绑定 |
-| 语音 TTS | `Qwen3-TTS Save Voice Design` | `2.switch`(单/多模式)、`2.prompt`、`2.speaker`、`2.sex`、`2.instruct`、`2.save_voice`、`2.speaker_custom`、`5.value`(script_title)；输出 `3` |
-
-绑定项统一形状（管理员可编辑，前端已有解析与图形化组件）：
+工作流 JSON 与字段绑定由管理员在「模型与渠道」粘贴与映射；四类工作流的绑定样例不随库携带，保持配置为空，部署时按机器现贴。绑定项统一形状（管理员可编辑，前端已有解析与图形化组件）：
 
 ```json
 {
