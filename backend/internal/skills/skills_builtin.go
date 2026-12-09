@@ -100,7 +100,10 @@ func (s *Service) EnsureBuiltinSkills() error {
 			}
 			if !deleted {
 				if err := s.createSeedSkill(item); err != nil {
-					return fmt.Errorf("初始化内置技能 %s 失败: %w", item.skill.ID, err)
+					// 启动韧性：单个内置技能初始化失败不阻塞整个服务启动（开发沙箱中 SQLite 首写偶发 CANTOPEN），
+					// 记录 WARN 后继续其余技能；下次启动或管理员触发修复时再补齐。
+					log.Printf("内置技能 %s 初始化失败，跳过: %v", item.skill.ID, err)
+					continue
 				}
 			}
 			continue
@@ -131,7 +134,9 @@ func (s *Service) EnsureBuiltinSkills() error {
 		}
 		current.Instruction = item.skill.Instruction
 		if err := s.addSkillArchiveVersion(&current, item.archive, "builtin", "", "", "", "", false); err != nil {
-			return fmt.Errorf("同步内置技能 %s 文件包失败: %w", item.skill.ID, err)
+			// 启动韧性：文件包同步失败不阻塞启动；技能行已更新，文件包下次启动再补。
+			log.Printf("同步内置技能 %s 文件包失败，跳过: %v", item.skill.ID, err)
+			continue
 		}
 	}
 	return s.repo.RetireBuiltinSkillCatalog("skills.retired-pre-curated-catalog-v1", retiredBuiltinSkillIDs)
